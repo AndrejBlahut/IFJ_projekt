@@ -1,0 +1,23 @@
+CC = gcc
+CFLAGS = -std=c11 -Wall -Wextra -Werror -pedantic -I.
+
+TEST_SOURCES = $(wildcard tests/test_*.c)
+TEST_NAMES = $(basename $(notdir $(TEST_SOURCES)))
+TEST_BINS = $(addprefix build/tests/,$(TEST_NAMES))
+
+.PHONY: test clean-tests
+
+test: $(TEST_BINS)
+	@set -e; for test in $(TEST_BINS); do \
+		echo "Spoustim $$test"; \
+		./$$test; \
+	done
+
+build/tests:
+	mkdir -p build/tests
+
+build/tests/%: tests/%.c symtable.c semantic.c symtable.h semantic.h | build/tests
+	$(CC) $(CFLAGS) symtable.c semantic.c $< -o $@
+
+clean-tests:
+	rm -rf build/tests

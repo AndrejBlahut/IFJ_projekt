@@ -1,0 +1,12 @@
+# Prelozene soubory
+build/
+*.o
+*.out
+*.dSYM/
+
+# Spustitelne testy
+tests/test_*
+!tests/test_*.c
+
+# macOS
+.DS_Store
