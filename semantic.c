@@ -402,3 +402,139 @@ SemanticResult semantic_get_function_return_type(
 
     return SEMANTIC_OK;
 }
+
+SemanticResult semantic_check_return(
+    DataType function_return_type,
+    DataType value_type,
+    bool has_value
+) {
+    // Navratovy typ musi byt znamy
+    if (function_return_type == TYPE_UNKNOWN) {
+        return SEMANTIC_TYPE_ERROR;
+    }
+
+    // Samostatny return je povolen jen pro Unit
+    if (!has_value) {
+        if (function_return_type == TYPE_UNIT) {
+            return SEMANTIC_OK;
+        }
+
+        return SEMANTIC_TYPE_ERROR;
+    }
+
+    // Explicitni Unit zahazuje vracenou hodnotu
+    if (function_return_type == TYPE_UNIT) {
+        return SEMANTIC_OK;
+    }
+
+    // Kontrola kompatibility typu
+    if (!semantic_types_compatible(
+            function_return_type, value_type)) {
+        return SEMANTIC_TYPE_ERROR;
+    }
+
+    return SEMANTIC_OK;
+}
+
+SemanticResult semantic_check_arithmetic(
+    ArithmeticOp op,
+    DataType left,
+    DataType right,
+    DataType *result_type
+) {
+    if (result_type == NULL) {
+        return SEMANTIC_INTERNAL_ERROR;
+    }
+
+    *result_type = TYPE_UNKNOWN;
+
+    if (op != OP_ADD && op != OP_SUB &&
+        op != OP_MUL && op != OP_DIV) {
+        return SEMANTIC_INTERNAL_ERROR;
+    }
+
+    // Spojovani dvou retezcu
+    if (op == OP_ADD &&
+        left == TYPE_STRING &&
+        right == TYPE_STRING) {
+        *result_type = TYPE_STRING;
+        return SEMANTIC_OK;
+    }
+
+    // Kontrola ciselnych typu
+    bool left_numeric =
+        left == TYPE_INT || left == TYPE_DOUBLE;
+
+    bool right_numeric =
+        right == TYPE_INT || right == TYPE_DOUBLE;
+
+    if (!left_numeric || !right_numeric) {
+        return SEMANTIC_TYPE_ERROR;
+    }
+
+    // Pokud je alespon jeden operand Double,
+    // vysledek bude Double.
+    if (left == TYPE_DOUBLE || right == TYPE_DOUBLE) {
+        *result_type = TYPE_DOUBLE;
+    } else {
+        *result_type = TYPE_INT;
+    }
+
+    return SEMANTIC_OK;
+}
+
+SemanticResult semantic_check_relational(
+    RelationalOp op,
+    DataType left,
+    DataType right,
+    DataType *result_type
+) {
+    if (result_type == NULL) {
+        return SEMANTIC_INTERNAL_ERROR;
+    }
+
+    *result_type = TYPE_UNKNOWN;
+
+    // Kontrola platnosti operatoru
+    if (op < OP_LT || op > OP_NE) {
+        return SEMANTIC_INTERNAL_ERROR;
+    }
+
+    bool left_numeric =
+        left == TYPE_INT || left == TYPE_DOUBLE;
+
+    bool right_numeric =
+        right == TYPE_INT || right == TYPE_DOUBLE;
+
+    bool both_numeric = left_numeric && right_numeric;
+
+    bool both_strings =
+        left == TYPE_STRING && right == TYPE_STRING;
+
+    // Operatory <, <=, >, >=
+    if (op == OP_LT || op == OP_LE ||
+        op == OP_GT || op == OP_GE) {
+
+        if (!both_numeric && !both_strings) {
+            return SEMANTIC_TYPE_ERROR;
+        }
+    }
+
+    // Operatory == a !=
+    else {
+        bool same_type =
+            left == right &&
+            (left == TYPE_INT ||
+             left == TYPE_DOUBLE ||
+             left == TYPE_STRING ||
+             left == TYPE_UNIT);
+
+        if (!same_type && !both_numeric) {
+            return SEMANTIC_TYPE_ERROR;
+        }
+    }
+
+    *result_type = TYPE_BOOLEAN;
+
+    return SEMANTIC_OK;
+}

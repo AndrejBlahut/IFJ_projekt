@@ -20,6 +20,36 @@ typedef enum {
     SEMANTIC_INTERNAL_ERROR = 99
 } SemanticResult;
 
+typedef enum {
+    OP_ADD,
+    OP_SUB,
+    OP_MUL,
+    OP_DIV
+} ArithmeticOp;
+
+typedef enum {
+    OP_LT,
+    OP_LE,
+    OP_GT,
+    OP_GE,
+    OP_EQ,
+    OP_NE
+} RelationalOp;
+
+SemanticResult semantic_check_relational(
+    RelationalOp op,
+    DataType left,
+    DataType right,
+    DataType *result_type
+);
+
+SemanticResult semantic_check_arithmetic(
+    ArithmeticOp op,
+    DataType left,
+    DataType right,
+    DataType *result_type
+);
+
 SemanticResult semantic_check_assignment(
     Scope *scope,
     const char *name,
@@ -60,6 +90,12 @@ SemanticResult semantic_get_function_return_type(
     Scope *scope,
     const char *name,
     DataType *return_type
+);
+
+SemanticResult semantic_check_return(
+    DataType function_return_type,
+    DataType value_type,
+    bool has_value
 );
 
 #endif
