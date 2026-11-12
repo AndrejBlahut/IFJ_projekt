@@ -40,6 +40,14 @@ typedef enum {
     OP_NE
 } RelationalOp;
 
+typedef enum {
+    BLOCK_LAST_EXPRESSION,
+    BLOCK_LAST_FUNCTION_CALL,
+    BLOCK_LAST_DECLARATION,
+    BLOCK_LAST_ASSIGNMENT,
+    BLOCK_LAST_WHILE
+} BlockLastStatement;
+
 SemanticResult semantic_check_relational(
     RelationalOp op,
     DataType left,
@@ -129,6 +137,12 @@ SemanticResult semantic_register_parameters(
     Scope *function_scope,
     const FunctionParam *params,
     size_t param_count
+);
+
+SemanticResult semantic_get_block_result_type(
+    BlockLastStatement last_statement,
+    DataType statement_type,
+    DataType *result_type
 );
 
 #endif

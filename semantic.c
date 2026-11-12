@@ -700,3 +700,37 @@ SemanticResult semantic_register_parameters(
 
     return SEMANTIC_OK;
 }
+
+SemanticResult semantic_get_block_result_type(
+    BlockLastStatement last_statement,
+    DataType statement_type,
+    DataType *result_type
+) {
+    if (result_type == NULL) {
+        return SEMANTIC_INTERNAL_ERROR;
+    }
+
+    *result_type = TYPE_UNKNOWN;
+
+    switch (last_statement) {
+        case BLOCK_LAST_EXPRESSION:
+        case BLOCK_LAST_FUNCTION_CALL:
+            // Posledni vyraz urcuje typ bloku.
+            if (!semantic_valid_type(statement_type)) {
+                return SEMANTIC_TYPE_ERROR;
+            }
+
+            *result_type = statement_type;
+            return SEMANTIC_OK;
+
+        case BLOCK_LAST_DECLARATION:
+        case BLOCK_LAST_ASSIGNMENT:
+        case BLOCK_LAST_WHILE:
+            // Tyto prikazy maji vysledek Unit.
+            *result_type = TYPE_UNIT;
+            return SEMANTIC_OK;
+
+        default:
+            return SEMANTIC_INTERNAL_ERROR;
+    }
+}
