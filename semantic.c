@@ -645,3 +645,15 @@ SemanticResult semantic_check_unary(
 
     return SEMANTIC_OK;
 }
+
+SemanticResult semantic_check_condition(
+    DataType condition_type,
+    bool is_relational_expression
+) {
+    if (condition_type != TYPE_BOOLEAN ||
+        !is_relational_expression) {
+        return SEMANTIC_TYPE_ERROR;
+    }
+
+    return SEMANTIC_OK;
+}

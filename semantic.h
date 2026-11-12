@@ -120,4 +120,9 @@ SemanticResult semantic_check_unary(
     DataType *result_type
 );
 
+SemanticResult semantic_check_condition(
+    DataType condition_type,
+    bool is_relational_expression
+);
+
 #endif
