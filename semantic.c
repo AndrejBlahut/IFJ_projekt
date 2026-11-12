@@ -604,3 +604,16 @@ SemanticResult semantic_set_function_return_type(
 
     return SEMANTIC_OK;
 }
+
+SemanticResult semantic_check_function_return_requirement(
+    bool has_explicit_return_type,
+    bool contains_return,
+    bool is_recursive
+) {
+    if ((contains_return || is_recursive) &&
+        !has_explicit_return_type) {
+        return SEMANTIC_TYPE_ERROR;
+    }
+
+    return SEMANTIC_OK;
+}

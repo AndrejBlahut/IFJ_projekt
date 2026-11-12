@@ -104,4 +104,10 @@ SemanticResult semantic_set_function_return_type(
     DataType inferred_type
 );
 
+SemanticResult semantic_check_function_return_requirement(
+    bool has_explicit_return_type,
+    bool contains_return,
+    bool is_recursive
+);
+
 #endif
