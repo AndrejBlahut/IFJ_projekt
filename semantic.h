@@ -28,6 +28,10 @@ typedef enum {
 } ArithmeticOp;
 
 typedef enum {
+    OP_UNARY_MINUS
+} UnaryOp;
+
+typedef enum {
     OP_LT,
     OP_LE,
     OP_GT,
@@ -108,6 +112,12 @@ SemanticResult semantic_check_function_return_requirement(
     bool has_explicit_return_type,
     bool contains_return,
     bool is_recursive
+);
+
+SemanticResult semantic_check_unary(
+    UnaryOp op,
+    DataType operand_type,
+    DataType *result_type
 );
 
 #endif

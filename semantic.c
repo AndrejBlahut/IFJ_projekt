@@ -617,3 +617,31 @@ SemanticResult semantic_check_function_return_requirement(
 
     return SEMANTIC_OK;
 }
+
+SemanticResult semantic_check_unary(
+    UnaryOp op,
+    DataType operand_type,
+    DataType *result_type
+) {
+    if (result_type == NULL) {
+        return SEMANTIC_INTERNAL_ERROR;
+    }
+
+    *result_type = TYPE_UNKNOWN;
+
+    // Kontrola platnosti operatoru.
+    if (op != OP_UNARY_MINUS) {
+        return SEMANTIC_INTERNAL_ERROR;
+    }
+
+    // Unarni minus je povoleno pouze pro cisla.
+    if (operand_type != TYPE_INT &&
+        operand_type != TYPE_DOUBLE) {
+        return SEMANTIC_TYPE_ERROR;
+    }
+
+    // Unarni minus nemeni datovy typ.
+    *result_type = operand_type;
+
+    return SEMANTIC_OK;
+}
