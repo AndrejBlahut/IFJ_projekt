@@ -98,4 +98,10 @@ SemanticResult semantic_check_return(
     bool has_value
 );
 
+SemanticResult semantic_set_function_return_type(
+    Scope *scope,
+    const char *name,
+    DataType inferred_type
+);
+
 #endif

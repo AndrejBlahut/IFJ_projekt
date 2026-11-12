@@ -19,13 +19,31 @@ bool semantic_types_compatible(
     DataType expected,
     DataType actual
 ) {
-    if (expected == actual &&
-        expected != TYPE_UNKNOWN) {
+    // Pomocne a nezname typy nejsou kompatibilni.
+    if (expected == TYPE_UNKNOWN ||
+        actual == TYPE_UNKNOWN ||
+        expected == TYPE_ANY ||
+        actual == TYPE_ANY) {
+        return false;
+    }
+
+    // Povolené konkretni typy.
+    bool valid_expected =
+        semantic_valid_type(expected);
+
+    bool valid_actual =
+        semantic_valid_type(actual);
+
+    if (!valid_expected || !valid_actual) {
+        return false;
+    }
+
+    // Stejne typy jsou kompatibilni.
+    if (expected == actual) {
         return true;
     }
 
-    // Jedina implicitni konverze v IFJ26:
-    // Int -> Double
+    // Jedina implicitni konverze: Int -> Double.
     if (expected == TYPE_DOUBLE &&
         actual == TYPE_INT) {
         return true;
@@ -47,12 +65,12 @@ SemanticResult semantic_check_assignment(
     AVLNode *node = scope_search(scope, name);
 
     if (node == NULL) {
-        return SEMANTIC_UNDEFINED;
+        return SEMANTIC_IMMUTABLE;
     }
 
     // Leva strana musi byt promenna
     if (node->symbol.kind != SYMBOL_VARIABLE) {
-        return SEMANTIC_OTHER_ERROR;
+    return SEMANTIC_IMMUTABLE;
     }
 
     // Do val nelze znovu priradit
@@ -152,8 +170,15 @@ SemanticResult semantic_check_function_call(
         DataType expected = node->symbol.params[i].type;
         DataType actual = argument_types[i];
 
-        if (expected == TYPE_ANY && actual != TYPE_UNKNOWN) {
-    continue;
+        if (expected == TYPE_ANY) {
+    if (actual == TYPE_INT ||
+        actual == TYPE_DOUBLE ||
+        actual == TYPE_STRING ||
+        actual == TYPE_UNIT) {
+        continue;
+    }
+
+    return SEMANTIC_ARGUMENT_ERROR;
 }
 
 if (!semantic_types_compatible(expected, actual)) {
@@ -194,8 +219,12 @@ for (size_t i = 0; i < param_count; i++) {
     // Kontrola duplicitnich nazvu parametru
     for (size_t i = 0; i < param_count; i++) {
         if (params[i].name == NULL) {
-            return SEMANTIC_INTERNAL_ERROR;
-        }
+    return SEMANTIC_INTERNAL_ERROR;
+}
+
+if (params[i].name[0] == '\0') {
+    return SEMANTIC_INTERNAL_ERROR;
+}
 
         for (size_t j = i + 1; j < param_count; j++) {
             if (params[j].name == NULL) {
@@ -408,26 +437,30 @@ SemanticResult semantic_check_return(
     DataType value_type,
     bool has_value
 ) {
-    // Navratovy typ musi byt znamy
-    if (function_return_type == TYPE_UNKNOWN) {
+    // Navratovy typ musi byt platny.
+    if (!semantic_valid_type(function_return_type)) {
         return SEMANTIC_TYPE_ERROR;
     }
 
-    // Samostatny return je povolen jen pro Unit
+    // Return bez vyrazu je povolen pouze pro Unit.
     if (!has_value) {
-        if (function_return_type == TYPE_UNIT) {
-            return SEMANTIC_OK;
-        }
-
-        return SEMANTIC_TYPE_ERROR;
+        return function_return_type == TYPE_UNIT
+            ? SEMANTIC_OK
+            : SEMANTIC_TYPE_ERROR;
     }
 
-    // Explicitni Unit zahazuje vracenou hodnotu
+    // Typ vraceneho vyrazu musi byt znamy.
+    // TYPE_ANY je pomocny typ pro vestavene funkce.
+    if (!semantic_valid_type(value_type)) {
+    return SEMANTIC_TYPE_ERROR;
+    }
+
+    // Explicitni Unit muze zahodit hodnotu vyrazu.
     if (function_return_type == TYPE_UNIT) {
         return SEMANTIC_OK;
     }
 
-    // Kontrola kompatibility typu
+    // Kontrola kompatibility navratove hodnoty.
     if (!semantic_types_compatible(
             function_return_type, value_type)) {
         return SEMANTIC_TYPE_ERROR;
@@ -435,6 +468,7 @@ SemanticResult semantic_check_return(
 
     return SEMANTIC_OK;
 }
+
 
 SemanticResult semantic_check_arithmetic(
     ArithmeticOp op,
@@ -535,6 +569,38 @@ SemanticResult semantic_check_relational(
     }
 
     *result_type = TYPE_BOOLEAN;
+
+    return SEMANTIC_OK;
+}
+
+SemanticResult semantic_set_function_return_type(
+    Scope *scope,
+    const char *name,
+    DataType inferred_type
+) {
+    if (scope == NULL || name == NULL) {
+        return SEMANTIC_INTERNAL_ERROR;
+    }
+
+    // Odvozeny typ musi byt platny.
+    if (!semantic_valid_type(inferred_type)) {
+        return SEMANTIC_TYPE_ERROR;
+    }
+
+    AVLNode *node = scope_search(scope, name);
+
+    if (node == NULL ||
+        node->symbol.kind != SYMBOL_FUNCTION) {
+        return SEMANTIC_UNDEFINED;
+    }
+
+    // Typ muzeme odvodit pouze jednou.
+    // Explicitne uvedeny typ nesmime prepsat.
+    if (node->symbol.return_type != TYPE_UNKNOWN) {
+        return SEMANTIC_TYPE_ERROR;
+    }
+
+    node->symbol.return_type = inferred_type;
 
     return SEMANTIC_OK;
 }

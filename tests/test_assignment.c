@@ -38,7 +38,7 @@ int main(void) {
 
     // Nedefinovana promenna
     assert(semantic_check_assignment(
-        scope, "neexistuje", TYPE_INT) == SEMANTIC_UNDEFINED);
+        scope, "neexistuje", TYPE_INT) == SEMANTIC_IMMUTABLE);
 
     scope_free(scope);
 

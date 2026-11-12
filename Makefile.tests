@@ -9,10 +9,26 @@ TEST_BINS = $(addprefix build/tests/,$(TEST_NAMES))
 .PHONY: test clean clean-tests asan
 
 test: $(TEST_BINS)
-	@set -e; for test in $(TEST_BINS); do \
+	@passed=0; total=0; \
+	for test in $(TEST_BINS); do \
+		total=$$((total + 1)); \
 		echo "Spoustim $$test"; \
-		./$$test; \
-	done
+		if ./$$test; then \
+			passed=$$((passed + 1)); \
+		else \
+			echo "CHYBA: $$test neprosel!"; \
+		fi; \
+	done; \
+	echo ""; \
+	echo "=================================="; \
+	echo "   VYSLEDEK TESTOVANI: $$passed/$$total"; \
+	if [ $$passed -eq $$total ]; then \
+		echo "   VSECHNY TESTY PROSLY!"; \
+	else \
+		echo "   NEKTERE TESTY NEPROSLY!"; \
+	fi; \
+	echo "=================================="; \
+	[ $$passed -eq $$total ]
 
 build/tests:
 	mkdir -p build/tests
