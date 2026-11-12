@@ -125,4 +125,10 @@ SemanticResult semantic_check_condition(
     bool is_relational_expression
 );
 
+SemanticResult semantic_register_parameters(
+    Scope *function_scope,
+    const FunctionParam *params,
+    size_t param_count
+);
+
 #endif

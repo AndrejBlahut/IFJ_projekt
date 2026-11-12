@@ -657,3 +657,46 @@ SemanticResult semantic_check_condition(
 
     return SEMANTIC_OK;
 }
+
+SemanticResult semantic_register_parameters(
+    Scope *function_scope,
+    const FunctionParam *params,
+    size_t param_count
+) {
+    if (function_scope == NULL ||
+        (param_count > 0 && params == NULL)) {
+        return SEMANTIC_INTERNAL_ERROR;
+    }
+
+    for (size_t i = 0; i < param_count; i++) {
+        if (params[i].name == NULL ||
+            params[i].name[0] == '\0') {
+            return SEMANTIC_INTERNAL_ERROR;
+        }
+
+        if (!semantic_valid_type(params[i].type)) {
+            return SEMANTIC_TYPE_ERROR;
+        }
+
+        Symbol symbol = {0};
+        symbol.kind = SYMBOL_VARIABLE;
+        symbol.type = params[i].type;
+        symbol.is_mutable = false;
+
+        SymtableResult result = scope_insert(
+            function_scope,
+            params[i].name,
+            &symbol
+        );
+
+        if (result == SYMTABLE_DUPLICATE) {
+            return SEMANTIC_REDEFINITION;
+        }
+
+        if (result != SYMTABLE_OK) {
+            return SEMANTIC_INTERNAL_ERROR;
+        }
+    }
+
+    return SEMANTIC_OK;
+}
