@@ -668,6 +668,8 @@ SemanticResult semantic_register_parameters(
         return SEMANTIC_INTERNAL_ERROR;
     }
 
+    // Prvni pruchod: kontrola vsech parametru.
+    // Zatim nic nevkladame do tabulky.
     for (size_t i = 0; i < param_count; i++) {
         if (params[i].name == NULL ||
             params[i].name[0] == '\0') {
@@ -678,6 +680,24 @@ SemanticResult semantic_register_parameters(
             return SEMANTIC_TYPE_ERROR;
         }
 
+        // Kontrola kolize v aktualnim scope.
+        if (avl_search(
+                function_scope->symbols,
+                params[i].name) != NULL) {
+            return SEMANTIC_REDEFINITION;
+        }
+
+        // Kontrola duplicit mezi parametry.
+        for (size_t j = 0; j < i; j++) {
+            if (strcmp(params[i].name,
+                       params[j].name) == 0) {
+                return SEMANTIC_REDEFINITION;
+            }
+        }
+    }
+
+    // Druhy pruchod: vlozeni parametru.
+    for (size_t i = 0; i < param_count; i++) {
         Symbol symbol = {0};
         symbol.kind = SYMBOL_VARIABLE;
         symbol.type = params[i].type;
