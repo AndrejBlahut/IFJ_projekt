@@ -1,11 +1,12 @@
 CC = gcc
 CFLAGS = -std=c11 -Wall -Wextra -Werror -pedantic -I.
+LDFLAGS =
 
 TEST_SOURCES = $(wildcard tests/test_*.c)
 TEST_NAMES = $(basename $(notdir $(TEST_SOURCES)))
 TEST_BINS = $(addprefix build/tests/,$(TEST_NAMES))
 
-.PHONY: test clean-tests
+.PHONY: test clean clean-tests asan
 
 test: $(TEST_BINS)
 	@set -e; for test in $(TEST_BINS); do \
@@ -17,7 +18,13 @@ build/tests:
 	mkdir -p build/tests
 
 build/tests/%: tests/%.c symtable.c semantic.c symtable.h semantic.h | build/tests
-	$(CC) $(CFLAGS) symtable.c semantic.c $< -o $@
+	$(CC) $(CFLAGS) symtable.c semantic.c $< -o $@ $(LDFLAGS)
 
-clean-tests:
+clean clean-tests:
 	rm -rf build/tests
+
+asan:
+	$(MAKE) -f Makefile.tests clean
+	$(MAKE) -f Makefile.tests test \
+		CFLAGS="-std=c11 -Wall -Wextra -Werror -pedantic -I. -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer" \
+		LDFLAGS="-fsanitize=address,undefined"
