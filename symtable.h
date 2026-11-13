@@ -41,6 +41,9 @@ typedef struct {
     size_t param_count;
     DataType return_type;
     bool is_main;
+
+    // Byl navratovy typ uveden v hlavicce funkce?
+    bool has_explicit_return_type;
 } Symbol;
 
 typedef struct AVLNode {

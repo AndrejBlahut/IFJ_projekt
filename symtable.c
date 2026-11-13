@@ -74,6 +74,8 @@ AVLNode *avl_create_node(const char *key,
     node->symbol.is_mutable = symbol->is_mutable;
     node->symbol.return_type = symbol->return_type;
     node->symbol.is_main = symbol->is_main;
+    node->symbol.has_explicit_return_type =
+    symbol->has_explicit_return_type;
 
     // Kopirovani parametru funkce
     if (symbol->param_count > 0) {

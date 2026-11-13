@@ -246,14 +246,16 @@ if (params[i].name[0] == '\0') {
     if (is_main && return_type != TYPE_UNIT) {
         return SEMANTIC_TYPE_ERROR;
     }
-
-    Symbol function = {
-        .kind = SYMBOL_FUNCTION,
-        .params = (FunctionParam *)params,
-        .param_count = param_count,
-        .return_type = return_type,
-        .is_main = is_main
-    };
+   
+Symbol function = {
+    .kind = SYMBOL_FUNCTION,
+    .params = (FunctionParam *)params,
+    .param_count = param_count,
+    .return_type = return_type,
+    .is_main = is_main,
+    .has_explicit_return_type =
+        (return_type != TYPE_UNKNOWN)
+};
 
     SymtableResult result =
         scope_insert(global_scope, name, &function);
@@ -342,7 +344,8 @@ static SemanticResult register_builtin(
         .params = count > 0 ? params : NULL,
         .param_count = count,
         .return_type = return_type,
-        .is_main = false
+        .is_main = false,
+        .has_explicit_return_type = true
     };
 
     SymtableResult result =
@@ -596,8 +599,9 @@ SemanticResult semantic_set_function_return_type(
 
     // Typ muzeme odvodit pouze jednou.
     // Explicitne uvedeny typ nesmime prepsat.
-    if (node->symbol.return_type != TYPE_UNKNOWN) {
-        return SEMANTIC_TYPE_ERROR;
+    if (node->symbol.has_explicit_return_type ||
+    node->symbol.return_type != TYPE_UNKNOWN) {
+    return SEMANTIC_TYPE_ERROR;
     }
 
     node->symbol.return_type = inferred_type;
