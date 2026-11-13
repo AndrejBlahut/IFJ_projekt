@@ -66,10 +66,23 @@ typedef struct {
     int line;
 } Token;
 
+/**
+ * Inicializuje strukturu tokenu na výchozí hodnoty (TOKEN_EOF, NULL, řádek 1).
+ * @param token Ukazatel na inicializovaný token.
+ */
 void token_init(Token *token);
 
+/**
+ * Uvolní dynamicky alokovanou paměť uvnitř tokenu (pro TOKEN_ID a TOKEN_STRING_LIT).
+ * @param token Ukazatel na token určený k uvolnění.
+ */
 void token_free(Token *token);
 
+/**
+ * Převede hodnotu výčtového typu TokenType na textový řetězec pro ladění.
+ * @param type Typ tokenu.
+ * @return Konstantní řetězec s názvem typu tokenu.
+ */
 const char *token_type_to_str(TokenType type);
 
 #endif
