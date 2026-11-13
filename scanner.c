@@ -109,10 +109,94 @@ void scanner_free(Scanner *scanner) {
     scanner->indent_stack = NULL;
 }
 
-
+//Zpracuje mezery na začátku nového fyzického řádku a vygeneruje INDENT/DEDENT
 static int handle_indentation(Scanner *scanner, Token *token, bool *token_produced) {
-    
+    *token_produced = false;
+    int spaces = 0;
+    int c;
+
+    while ((c = fgetc(scanner->source)) != EOF) {
+        if (c == ' ') {
+            spaces++;
+        } else if (c == '\t') {
+            return LEX_ERROR;
+        } else if (c == '\n') {
+            scanner->line++;
+            spaces = 0;
+        } else if (c == '/') {
+            int next = fgetc(scanner->source);
+            if (next == '/') {
+                while ((c = fgetc(scanner->source)) != EOF && c != '\n');
+                if (c == '\n') {
+                    scanner->line++;
+                }
+                spaces = 0;
+            } else {
+                if (next != EOF) {
+                    ungetc(next, scanner->source);
+                }
+                ungetc(c, scanner->source);
+                break;
+            }
+        } else {
+            ungetc(c, scanner->source);
+            break;
+        }
     }
+
+    scanner->at_line_start = false;
+
+    if (c == EOF) {
+        if (scanner->indent_top > 0) {
+            scanner->pending_dedents = scanner->indent_top - 1;
+            scanner->indent_top = 0;
+            token->type = TOKEN_DEDENT;
+            token->line = scanner->line;
+            *token_produced = true;
+        }
+        return SCANNER_OK;
+    }
+
+    if (scanner->paren_depth > 0) {
+        if (spaces <= scanner->indent_stack[scanner->indent_top]) {
+            return LEX_ERROR;
+        }
+        return SCANNER_OK;
+    }
+
+    int current_indent = scanner->indent_stack[scanner->indent_top];
+
+    if (spaces > current_indent) {
+        if (scanner->indent_top + 1 >= scanner->indent_capacity) {
+            scanner->indent_capacity *= 2;
+            int *tmp = (int *)realloc(scanner->indent_stack, sizeof(int) * scanner->indent_capacity);
+            if (!tmp) {
+                return INTERNAL_ERROR;
+            }
+            scanner->indent_stack = tmp;
+        }
+        scanner->indent_stack[++scanner->indent_top] = spaces;
+        token->type = TOKEN_INDENT;
+        token->line = scanner->line;
+        *token_produced = true;
+    } else if (spaces < current_indent) {
+        while (scanner->indent_top > 0 && scanner->indent_stack[scanner->indent_top] > spaces) {
+            scanner->indent_top--;
+            scanner->pending_dedents++;
+        }
+        if (scanner->indent_stack[scanner->indent_top] != spaces) {
+            return LEX_ERROR;
+        }
+        if (scanner->pending_dedents > 0) {
+            scanner->pending_dedents--;
+            token->type = TOKEN_DEDENT;
+            token->line = scanner->line;
+            *token_produced = true;
+        }
+    }
+
+    return SCANNER_OK;
+}
 //Hlavní smyčka
 int get_next_token(Scanner *scanner, Token *token) {
     token_init(token);
