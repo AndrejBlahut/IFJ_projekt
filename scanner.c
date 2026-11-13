@@ -115,4 +115,258 @@ static int handle_indentation(Scanner *scanner, Token *token, bool *token_produc
     }
 //Hlavní smyčka
 int get_next_token(Scanner *scanner, Token *token) {
+    token_init(token);
+    token->line = scanner->line;
+
+    if (scanner->pending_dedents > 0) {
+        scanner->pending_dedents--;
+        token->type = TOKEN_DEDENT;
+        return SCANNER_OK;
+    }
+
+    if (scanner->at_line_start) {
+        bool produced = false;
+        int res = handle_indentation(scanner, token, &produced);
+        if (res != SCANNER_OK || produced) {
+            return res;
+        }
+    }
+
+    ScannerState state = STATE_START;
+    StringBuffer buf;
+    if (buf_init(&buf) != SCANNER_OK) {
+        return INTERNAL_ERROR;
+    }
+
+    int c;
+    while (true) {
+        c = fgetc(scanner->source);
+
+        switch (state) {
+            case STATE_START:
+                if (c == EOF) {
+                    buf_free(&buf);
+                    if (scanner->indent_top > 0) {
+                        scanner->pending_dedents = scanner->indent_top - 1;
+                        scanner->indent_top = 0;
+                        token->type = TOKEN_DEDENT;
+                        return SCANNER_OK;
+                    }
+                    token->type = TOKEN_EOF;
+                    return SCANNER_OK;
+                }
+
+                if (c == ' ' || c == '\t' || c == '\r') {
+                    continue;
+                }
+
+                if (c == '\n') {
+                    scanner->line++;
+                    scanner->at_line_start = true;
+                    if (scanner->paren_depth == 0) {
+                        buf_free(&buf);
+                        token->type = TOKEN_EOL;
+                        return SCANNER_OK;
+                    }
+                    bool produced = false;
+                    int res = handle_indentation(scanner, token, &produced);
+                    if (res != SCANNER_OK) {
+                        buf_free(&buf);
+                        return res;
+                    }
+                    continue;
+                }
+
+                if (isalpha(c) || c == '_') {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_ID_OR_KW;
+                    break;
+                }
+
+                switch (c) {
+                    case '(':
+                        scanner->paren_depth++;
+                        buf_free(&buf);
+                        token->type = TOKEN_LPAREN;
+                        return SCANNER_OK;
+                    case ')':
+                        if (scanner->paren_depth > 0) {
+                            scanner->paren_depth--;
+                        }
+                        buf_free(&buf);
+                        token->type = TOKEN_RPAREN;
+                        return SCANNER_OK;
+                    case '+':
+                        buf_free(&buf);
+                        token->type = TOKEN_PLUS;
+                        return SCANNER_OK;
+                    case '-':
+                        buf_free(&buf);
+                        token->type = TOKEN_MINUS;
+                        return SCANNER_OK;
+                    case '*':
+                        buf_free(&buf);
+                        token->type = TOKEN_MUL;
+                        return SCANNER_OK;
+                    case ':':
+                        buf_free(&buf);
+                        token->type = TOKEN_COLON;
+                        return SCANNER_OK;
+                    case ',':
+                        buf_free(&buf);
+                        token->type = TOKEN_COMMA;
+                        return SCANNER_OK;
+                    case ';':
+                        buf_free(&buf);
+                        token->type = TOKEN_SEMICOLON;
+                        return SCANNER_OK;
+                    case '=':
+                        state = STATE_EQ;
+                        break;
+                    case '!':
+                        state = STATE_NOT;
+                        break;
+                    case '<':
+                        state = STATE_LT;
+                        break;
+                    case '>':
+                        state = STATE_GT;
+                        break;
+                    case '/':
+                        state = STATE_SLASH;
+                        break;
+                    case '@':
+                        state = STATE_AT;
+                        break;
+                    default:
+                        buf_free(&buf);
+                        return LEX_ERROR;
+                }
+                break;
+
+            case STATE_ID_OR_KW:
+                if (isalnum(c) || c == '_') {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                } else {
+                    if (c != EOF) {
+                        ungetc(c, scanner->source);
+                    }
+                    if (strcmp(buf.data, "_") == 0) {
+                        buf_free(&buf);
+                        return LEX_ERROR;
+                    }
+                    TokenType kw = check_keyword(buf.data);
+                    token->type = kw;
+                    if (kw == TOKEN_ID) {
+                        token->value.str_val = buf.data;
+                    } else {
+                        buf_free(&buf);
+                    }
+                    return SCANNER_OK;
+                }
+                break;
+
+            case STATE_EQ:
+                buf_free(&buf);
+                if (c == '=') {
+                    token->type = TOKEN_EQ;
+                } else {
+                    if (c != EOF) {
+                        ungetc(c, scanner->source);
+                    }
+                    token->type = TOKEN_ASSIGN;
+                }
+                return SCANNER_OK;
+
+            case STATE_NOT:
+                buf_free(&buf);
+                if (c == '=') {
+                    token->type = TOKEN_NEQ;
+                    return SCANNER_OK;
+                }
+                return LEX_ERROR;
+
+            case STATE_LT:
+                buf_free(&buf);
+                if (c == '=') {
+                    token->type = TOKEN_LE;
+                } else {
+                    if (c != EOF) {
+                        ungetc(c, scanner->source);
+                    }
+                    token->type = TOKEN_LT;
+                }
+                return SCANNER_OK;
+
+            case STATE_GT:
+                buf_free(&buf);
+                if (c == '=') {
+                    token->type = TOKEN_GE;
+                } else {
+                    if (c != EOF) {
+                        ungetc(c, scanner->source);
+                    }
+                    token->type = TOKEN_GT;
+                }
+                return SCANNER_OK;
+
+            case STATE_SLASH:
+                if (c == '/') {
+                    state = STATE_LINE_COMMENT;
+                } else {
+                    if (c != EOF) {
+                        ungetc(c, scanner->source);
+                    }
+                    buf_free(&buf);
+                    token->type = TOKEN_DIV;
+                    return SCANNER_OK;
+                }
+                break;
+
+            case STATE_LINE_COMMENT:
+                if (c == '\n' || c == EOF) {
+                    if (c == '\n') {
+                        scanner->line++;
+                        scanner->at_line_start = true;
+                    }
+                    buf_free(&buf);
+                    if (scanner->paren_depth == 0) {
+                        token->type = TOKEN_EOL;
+                        return SCANNER_OK;
+                    }
+                    state = STATE_START;
+                }
+                break;
+
+            case STATE_AT:
+                if (isalpha(c)) {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    while ((c = fgetc(scanner->source)) != EOF && isalnum(c)) {
+                        if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                            buf_free(&buf);
+                            return INTERNAL_ERROR;
+                        }
+                    }
+                    if (c != EOF) {
+                        ungetc(c, scanner->source);
+                    }
+                    if (strcmp(buf.data, "main") == 0) {
+                        buf_free(&buf);
+                        token->type = TOKEN_AT_MAIN;
+                        return SCANNER_OK;
+                    }
+                }
+                buf_free(&buf);
+                return LEX_ERROR;
+        }
+    }
 }
