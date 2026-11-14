@@ -1,6 +1,8 @@
 #include "generator.h"
 
+#include <errno.h>
 #include <stdarg.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int write_line(Generator *generator, const char *format, ...)
@@ -39,23 +41,115 @@ static int valid_token(const char *token)
     return 1;
 }
 
+static int valid_frame(const char *frame)
+{
+    return frame != NULL && (strcmp(frame, "GF") == 0 ||
+                             strcmp(frame, "LF") == 0 ||
+                             strcmp(frame, "TF") == 0);
+}
+
+static int valid_name_character(unsigned char character, int first)
+{
+    int is_letter = (character >= 'A' && character <= 'Z') ||
+                    (character >= 'a' && character <= 'z');
+    int is_digit = character >= '0' && character <= '9';
+    int is_special = strchr("_-$&%*!?", character) != NULL;
+
+    return is_letter || (!first && is_digit) || is_special;
+}
+
+static int valid_variable_name(const char *name)
+{
+    size_t i;
+
+    if (name == NULL || name[0] == '\0' ||
+        !valid_name_character((unsigned char)name[0], 1)) {
+        return 0;
+    }
+    for (i = 1; name[i] != '\0'; ++i) {
+        if (!valid_name_character((unsigned char)name[i], 0)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int valid_variable(const char *variable)
 {
     const char *separator;
 
-    if (!valid_token(variable)) {
+    if (variable == NULL) {
         return 0;
     }
     separator = strchr(variable, '@');
-    if (separator == NULL || separator == variable || separator[1] == '\0') {
+    if (separator == NULL || separator - variable != 2 ||
+        (strncmp(variable, "GF@", 3) != 0 &&
+         strncmp(variable, "LF@", 3) != 0 &&
+         strncmp(variable, "TF@", 3) != 0) ||
+        !valid_variable_name(separator + 1)) {
         return 0;
     }
-    if (strncmp(variable, "GF@", 3) != 0 &&
-        strncmp(variable, "LF@", 3) != 0 &&
-        strncmp(variable, "TF@", 3) != 0) {
+    return 1;
+}
+
+static int valid_integer_constant(const char *value, long long *number)
+{
+    char *end;
+    long long parsed;
+
+    if (value == NULL || value[0] == '\0') {
         return 0;
     }
-    return strchr(separator + 1, '@') == NULL;
+    errno = 0;
+    parsed = strtoll(value, &end, 10);
+    if (errno == ERANGE || *end != '\0') {
+        return 0;
+    }
+    if (number != NULL) {
+        *number = parsed;
+    }
+    return 1;
+}
+
+static int valid_symbol(const char *symbol)
+{
+    const char *separator;
+    const char *type;
+    const char *value;
+
+    if (!valid_token(symbol)) {
+        return 0;
+    }
+    separator = strchr(symbol, '@');
+    if (separator == NULL || separator == symbol) {
+        return 0;
+    }
+    type = symbol;
+    value = separator + 1;
+    if (strncmp(type, "GF@", 3) == 0 || strncmp(type, "LF@", 3) == 0 ||
+        strncmp(type, "TF@", 3) == 0) {
+        return valid_variable(symbol);
+    }
+    if (strncmp(type, "int@", 4) == 0) {
+        return valid_integer_constant(value, NULL);
+    }
+    if (strncmp(type, "bool@", 5) == 0) {
+        return strcmp(value, "true") == 0 || strcmp(value, "false") == 0;
+    }
+    if (strncmp(type, "nil@", 4) == 0) {
+        return strcmp(value, "nil") == 0;
+    }
+    if (strncmp(type, "string@", 7) == 0) {
+        return 1;
+    }
+    if (strncmp(type, "float@", 6) == 0) {
+        char *end;
+
+        errno = 0;
+        (void)strtod(value, &end);
+        return value[0] != '\0' && errno != ERANGE && *end == '\0';
+    }
+    return 0;
 }
 
 static int make_name(const char *prefix, unsigned long number, char *buffer,
@@ -121,9 +215,7 @@ int generator_emit_defvar(Generator *generator, const char *frame,
     char variable[256];
     int written;
 
-    if (frame == NULL || name == NULL ||
-        (strcmp(frame, "GF") != 0 && strcmp(frame, "LF") != 0 &&
-         strcmp(frame, "TF") != 0)) {
+    if (!valid_frame(frame) || !valid_variable_name(name)) {
         return -1;
     }
     written = snprintf(variable, sizeof(variable), "%s@%s", frame, name);
@@ -137,7 +229,7 @@ int generator_emit_defvar(Generator *generator, const char *frame,
 int generator_emit_move(Generator *generator, const char *destination,
                         const char *source)
 {
-    if (!valid_variable(destination) || !valid_token(source)) {
+    if (!valid_variable(destination) || !valid_symbol(source)) {
         return -1;
     }
     return write_line(generator, "MOVE %s %s", destination, source);
@@ -145,7 +237,7 @@ int generator_emit_move(Generator *generator, const char *destination,
 
 int generator_emit_write(Generator *generator, const char *symbol)
 {
-    if (!valid_token(symbol)) {
+    if (!valid_symbol(symbol)) {
         return -1;
     }
     return write_line(generator, "WRITE %s", symbol);
@@ -171,7 +263,15 @@ int generator_emit_write_string(Generator *generator, const char *value,
 
 int generator_emit_exit(Generator *generator, const char *symbol)
 {
-    if (!valid_token(symbol)) {
+    const char *value;
+    long long number;
+
+    if (symbol == NULL || strncmp(symbol, "int@", 4) != 0 ||
+        !valid_integer_constant(symbol + 4, &number)) {
+        return -1;
+    }
+    value = symbol + 4;
+    if (value[0] == '\0' || number < 0 || number > 49) {
         return -1;
     }
     return write_line(generator, "EXIT %s", symbol);
