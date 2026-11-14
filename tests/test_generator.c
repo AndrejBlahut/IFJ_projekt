@@ -29,6 +29,13 @@ static void expect_text(FILE *file, const char *expected)
     }
 }
 
+static void expect_failure(int result, const char *message)
+{
+    if (result == 0) {
+        fail(message);
+    }
+}
+
 int main(void)
 {
     static const char expected[] =
@@ -56,6 +63,37 @@ int main(void)
     }
     expect_text(file, expected);
 
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0) {
+        fail("tmpfile nebo inicializace selhaly");
+    }
+    if (generator_emit_defvar(&generator, "LF", "local_2") != 0 ||
+        generator_emit_defvar(&generator, "TF", "%temporary") != 0 ||
+        generator_emit_move(&generator, "LF@local_2", "int@100") != 0 ||
+        generator_emit_move(&generator, "LF@local_2", "int@-5") != 0 ||
+        generator_emit_write(&generator, "int@100") != 0) {
+        fail("platne operandy byly odmitnuty");
+    }
+    expect_failure(generator_emit_defvar(&generator, "XX", "valid"),
+                   "neplatny ramec byl prijat");
+    expect_failure(generator_emit_defvar(&generator, "GF", "1startsWithDigit"),
+                   "neplatne prvni pismeno bylo prijato");
+    expect_failure(generator_emit_defvar(&generator, "GF", "has.dot"),
+                   "neplatny znak ve jmenu byl prijat");
+    expect_failure(generator_emit_defvar(&generator, "GF", "has@separator"),
+                   "druhy zavinac byl prijat");
+    expect_failure(generator_emit_move(&generator, "LF@local_2", "int@abc"),
+                   "neplatna cela konstanta byla prijata");
+    expect_failure(generator_emit_write(&generator, "unknown@value"),
+                   "neznamy typ symbolu byl prijat");
+    expect_failure(generator_emit_write(&generator, "bool@maybe"),
+                   "neplatna bool konstanta byla prijata");
+    expect_failure(generator_emit_exit(&generator, "int@50"),
+                   "neplatny kod EXIT byl prijat");
     if (fclose(file) != 0) {
         fail("fclose selhal");
     }
