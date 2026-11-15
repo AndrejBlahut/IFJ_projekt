@@ -485,6 +485,22 @@ int generator_emit_return(Generator *generator)
     return write_line(generator, "RETURN");
 }
 
+int generator_emit_pushs(Generator *generator, const char *symbol)
+{
+    if (!valid_symbol(symbol)) {
+        return -1;
+    }
+    return write_line(generator, "PUSHS %s", symbol);
+}
+
+int generator_emit_pops(Generator *generator, const char *destination)
+{
+    if (!valid_variable(destination)) {
+        return -1;
+    }
+    return write_line(generator, "POPS %s", destination);
+}
+
 int generator_make_temporary(Generator *generator, char *buffer,
                              size_t buffer_size)
 {
