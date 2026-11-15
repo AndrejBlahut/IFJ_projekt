@@ -460,6 +460,31 @@ int generator_emit_jumpifneq(Generator *generator, const char *label,
     return emit_conditional_jump(generator, "JUMPIFNEQ", label, left, right);
 }
 
+int generator_emit_createframe(Generator *generator)
+{
+    return write_line(generator, "CREATEFRAME");
+}
+
+int generator_emit_pushframe(Generator *generator)
+{
+    return write_line(generator, "PUSHFRAME");
+}
+
+int generator_emit_popframe(Generator *generator)
+{
+    return write_line(generator, "POPFRAME");
+}
+
+int generator_emit_call(Generator *generator, const char *label)
+{
+    return emit_jump_instruction(generator, "CALL", label);
+}
+
+int generator_emit_return(Generator *generator)
+{
+    return write_line(generator, "RETURN");
+}
+
 int generator_make_temporary(Generator *generator, char *buffer,
                              size_t buffer_size)
 {

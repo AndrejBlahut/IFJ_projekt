@@ -109,6 +109,21 @@ int generator_emit_jumpifeq(Generator *generator, const char *label,
 int generator_emit_jumpifneq(Generator *generator, const char *label,
                              const char *left, const char *right);
 
+/** Vypise instrukci CREATEFRAME bez operandu. */
+int generator_emit_createframe(Generator *generator);
+
+/** Vypise instrukci PUSHFRAME bez operandu. */
+int generator_emit_pushframe(Generator *generator);
+
+/** Vypise instrukci POPFRAME bez operandu. */
+int generator_emit_popframe(Generator *generator);
+
+/** Vypise CALL na primy nazev navesti; dynamicky cil zatim nepodporuje. */
+int generator_emit_call(Generator *generator, const char *label);
+
+/** Vypise instrukci RETURN bez operandu. */
+int generator_emit_return(Generator *generator);
+
 /** Vygeneruje nove jmeno lokalniho docasneho identifikatoru. */
 int generator_make_temporary(Generator *generator, char *buffer,
                              size_t buffer_size);

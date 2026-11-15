@@ -70,6 +70,12 @@ int main(void)
         "JUMPIFNEQ branch_start bool@true bool@false\n"
         "LABEL branch_equal\n"
         "LABEL branch_end\n";
+    static const char frame_call_expected[] =
+        "CREATEFRAME\n"
+        "CALL function_body\n"
+        "PUSHFRAME\n"
+        "POPFRAME\n"
+        "RETURN\n";
     char int_literal[64];
     char float_literal[64];
     char temporary[32];
@@ -127,6 +133,24 @@ int main(void)
         fail("generovani aritmetickych instrukci selhalo");
     }
     expect_text(file, arithmetic_expected);
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        generator_emit_createframe(&generator) != 0 ||
+        generator_emit_call(&generator, "function_body") != 0 ||
+        generator_emit_pushframe(&generator) != 0 ||
+        generator_emit_popframe(&generator) != 0 ||
+        generator_emit_return(&generator) != 0) {
+        fail("generovani ramcu a volani funkce selhalo");
+    }
+    expect_text(file, frame_call_expected);
+    expect_failure(generator_emit_call(&generator, "GF@function"),
+                   "dynamicky cil CALL byl prijat");
+    expect_failure(generator_emit_call(&generator, "invalid.label"),
+                   "neplatne navesti CALL bylo prijato");
     if (fclose(file) != 0) {
         fail("fclose selhal");
     }
