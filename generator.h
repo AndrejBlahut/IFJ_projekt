@@ -71,6 +71,30 @@ int generator_emit_div(Generator *generator, const char *destination,
 int generator_emit_int2float(Generator *generator, const char *destination,
                              const char *source);
 
+/** Vypise instrukci LT bez typove konverze operandu. */
+int generator_emit_lt(Generator *generator, const char *destination,
+                      const char *left, const char *right);
+
+/** Vypise instrukci GT bez typove konverze operandu. */
+int generator_emit_gt(Generator *generator, const char *destination,
+                      const char *left, const char *right);
+
+/** Vypise instrukci EQ bez typove konverze operandu. */
+int generator_emit_eq(Generator *generator, const char *destination,
+                      const char *left, const char *right);
+
+/** Vypise instrukci NOT s jednim vstupnim symbolem. */
+int generator_emit_not(Generator *generator, const char *destination,
+                       const char *source);
+
+/** Vypise instrukci AND bez typove konverze operandu. */
+int generator_emit_and(Generator *generator, const char *destination,
+                       const char *left, const char *right);
+
+/** Vypise instrukci OR bez typove konverze operandu. */
+int generator_emit_or(Generator *generator, const char *destination,
+                      const char *left, const char *right);
+
 /** Vygeneruje nove jmeno lokalniho docasneho identifikatoru. */
 int generator_make_temporary(Generator *generator, char *buffer,
                              size_t buffer_size);

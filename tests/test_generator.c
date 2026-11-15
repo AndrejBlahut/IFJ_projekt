@@ -55,6 +55,14 @@ int main(void)
         "IDIV LF@result int@1 int@-2\n"
         "DIV LF@result float@0x1.4p+1 float@0x1.0p+0\n"
         "INT2FLOAT LF@result int@-5\n";
+    static const char logical_expected[] =
+        "DEFVAR LF@result\n"
+        "LT LF@result int@1 int@2\n"
+        "GT LF@result string@b string@a\n"
+        "EQ LF@result bool@true bool@false\n"
+        "NOT LF@result bool@true\n"
+        "AND LF@result bool@true bool@false\n"
+        "OR LF@result bool@false bool@true\n";
     char int_literal[64];
     char float_literal[64];
     char temporary[32];
@@ -112,6 +120,43 @@ int main(void)
         fail("generovani aritmetickych instrukci selhalo");
     }
     expect_text(file, arithmetic_expected);
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        generator_emit_defvar(&generator, "LF", "result") != 0 ||
+        generator_emit_lt(&generator, "LF@result", "int@1", "int@2") !=
+            0 ||
+        generator_emit_gt(&generator, "LF@result", "string@b", "string@a") !=
+            0 ||
+        generator_emit_eq(&generator, "LF@result", "bool@true",
+                          "bool@false") != 0 ||
+        generator_emit_not(&generator, "LF@result", "bool@true") != 0 ||
+        generator_emit_and(&generator, "LF@result", "bool@true",
+                           "bool@false") != 0 ||
+        generator_emit_or(&generator, "LF@result", "bool@false",
+                          "bool@true") != 0) {
+        fail("generovani relacnich a logickych instrukci selhalo");
+    }
+    expect_text(file, logical_expected);
+    expect_failure(generator_emit_lt(&generator, "invalid", "int@1", "int@2"),
+                   "neplatny cil LT byl prijat");
+    expect_failure(generator_emit_gt(&generator, "LF@result", "bool@maybe",
+                                     "bool@true"),
+                   "neplatny operand GT byl prijat");
+    expect_failure(generator_emit_eq(&generator, "LF@result", "unknown@x",
+                                     "int@1"),
+                   "neznamy operand EQ byl prijat");
+    expect_failure(generator_emit_not(&generator, "LF@result", "bool@maybe"),
+                   "neplatny operand NOT byl prijat");
+    expect_failure(generator_emit_and(&generator, "LF@result", "bool@true",
+                                      "invalid"),
+                   "neplatny operand AND byl prijat");
+    expect_failure(generator_emit_or(&generator, "LF@result", "invalid",
+                                     "bool@false"),
+                   "neplatny operand OR byl prijat");
     if (fclose(file) != 0) {
         fail("fclose selhal");
     }

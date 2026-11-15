@@ -204,6 +204,16 @@ static int emit_binary_instruction(Generator *generator, const char *opcode,
                       right);
 }
 
+static int emit_unary_instruction(Generator *generator, const char *opcode,
+                                  const char *destination, const char *source)
+{
+    if (opcode == NULL || !valid_variable(destination) ||
+        !valid_symbol(source)) {
+        return -1;
+    }
+    return write_line(generator, "%s %s %s", opcode, destination, source);
+}
+
 int generator_init(Generator *generator, FILE *output)
 {
     if (generator == NULL || output == NULL) {
@@ -365,6 +375,42 @@ int generator_emit_int2float(Generator *generator, const char *destination,
         return -1;
     }
     return write_line(generator, "INT2FLOAT %s %s", destination, source);
+}
+
+int generator_emit_lt(Generator *generator, const char *destination,
+                      const char *left, const char *right)
+{
+    return emit_binary_instruction(generator, "LT", destination, left, right);
+}
+
+int generator_emit_gt(Generator *generator, const char *destination,
+                      const char *left, const char *right)
+{
+    return emit_binary_instruction(generator, "GT", destination, left, right);
+}
+
+int generator_emit_eq(Generator *generator, const char *destination,
+                      const char *left, const char *right)
+{
+    return emit_binary_instruction(generator, "EQ", destination, left, right);
+}
+
+int generator_emit_not(Generator *generator, const char *destination,
+                       const char *source)
+{
+    return emit_unary_instruction(generator, "NOT", destination, source);
+}
+
+int generator_emit_and(Generator *generator, const char *destination,
+                       const char *left, const char *right)
+{
+    return emit_binary_instruction(generator, "AND", destination, left, right);
+}
+
+int generator_emit_or(Generator *generator, const char *destination,
+                      const char *left, const char *right)
+{
+    return emit_binary_instruction(generator, "OR", destination, left, right);
 }
 
 int generator_make_temporary(Generator *generator, char *buffer,
