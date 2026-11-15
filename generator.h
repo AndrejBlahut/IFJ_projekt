@@ -95,6 +95,20 @@ int generator_emit_and(Generator *generator, const char *destination,
 int generator_emit_or(Generator *generator, const char *destination,
                       const char *left, const char *right);
 
+/** Vypise LABEL s primym nazvem navesti, bez dynamickeho cile. */
+int generator_emit_label(Generator *generator, const char *label);
+
+/** Vypise JUMP s primym nazvem navesti, bez dynamickeho cile. */
+int generator_emit_jump(Generator *generator, const char *label);
+
+/** Vypise JUMPIFEQ s primym nazvem navesti a dvema symboly. */
+int generator_emit_jumpifeq(Generator *generator, const char *label,
+                            const char *left, const char *right);
+
+/** Vypise JUMPIFNEQ s primym nazvem navesti a dvema symboly. */
+int generator_emit_jumpifneq(Generator *generator, const char *label,
+                             const char *left, const char *right);
+
 /** Vygeneruje nove jmeno lokalniho docasneho identifikatoru. */
 int generator_make_temporary(Generator *generator, char *buffer,
                              size_t buffer_size);

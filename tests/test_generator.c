@@ -63,6 +63,13 @@ int main(void)
         "NOT LF@result bool@true\n"
         "AND LF@result bool@true bool@false\n"
         "OR LF@result bool@false bool@true\n";
+    static const char jump_expected[] =
+        "LABEL branch_start\n"
+        "JUMP branch_end\n"
+        "JUMPIFEQ branch_equal int@1 int@1\n"
+        "JUMPIFNEQ branch_start bool@true bool@false\n"
+        "LABEL branch_equal\n"
+        "LABEL branch_end\n";
     char int_literal[64];
     char float_literal[64];
     char temporary[32];
@@ -120,6 +127,33 @@ int main(void)
         fail("generovani aritmetickych instrukci selhalo");
     }
     expect_text(file, arithmetic_expected);
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        generator_emit_label(&generator, "branch_start") != 0 ||
+        generator_emit_jump(&generator, "branch_end") != 0 ||
+        generator_emit_jumpifeq(&generator, "branch_equal", "int@1",
+                                "int@1") != 0 ||
+        generator_emit_jumpifneq(&generator, "branch_start", "bool@true",
+                                 "bool@false") != 0 ||
+        generator_emit_label(&generator, "branch_equal") != 0 ||
+        generator_emit_label(&generator, "branch_end") != 0) {
+        fail("generovani skokovych instrukci selhalo");
+    }
+    expect_text(file, jump_expected);
+    expect_failure(generator_emit_label(&generator, "1invalid"),
+                   "neplatne LABEL bylo prijato");
+    expect_failure(generator_emit_jump(&generator, "GF@target"),
+                   "dynamicky cil JUMP byl prijat");
+    expect_failure(generator_emit_jumpifeq(&generator, "branch_start",
+                                           "unknown@value", "int@1"),
+                   "neplatny symbol JUMPIFEQ byl prijat");
+    expect_failure(generator_emit_jumpifneq(&generator, "bad.label", "int@1",
+                                            "int@2"),
+                   "neplatne navesti JUMPIFNEQ bylo prijato");
     if (fclose(file) != 0) {
         fail("fclose selhal");
     }
@@ -209,7 +243,9 @@ int main(void)
             0 ||
         strcmp(temporary, "%tmp1") != 0 ||
         generator_make_label(&generator, label, sizeof(label)) != 0 ||
-        strcmp(label, "%label0") != 0) {
+        strcmp(label, "%label0") != 0 ||
+        generator_make_label(&generator, label, sizeof(label)) != 0 ||
+        strcmp(label, "%label1") != 0) {
         fail("generovani unikatnich jmen selhalo");
     }
 
