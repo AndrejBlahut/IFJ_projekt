@@ -74,6 +74,11 @@ static int valid_variable_name(const char *name)
     return 1;
 }
 
+static int valid_label(const char *label)
+{
+    return valid_variable_name(label);
+}
+
 static int valid_variable(const char *variable)
 {
     const char *separator;
@@ -212,6 +217,26 @@ static int emit_unary_instruction(Generator *generator, const char *opcode,
         return -1;
     }
     return write_line(generator, "%s %s %s", opcode, destination, source);
+}
+
+static int emit_jump_instruction(Generator *generator, const char *opcode,
+                                 const char *label)
+{
+    if (opcode == NULL || !valid_label(label)) {
+        return -1;
+    }
+    return write_line(generator, "%s %s", opcode, label);
+}
+
+static int emit_conditional_jump(Generator *generator, const char *opcode,
+                                 const char *label, const char *left,
+                                 const char *right)
+{
+    if (opcode == NULL || !valid_label(label) || !valid_symbol(left) ||
+        !valid_symbol(right)) {
+        return -1;
+    }
+    return write_line(generator, "%s %s %s %s", opcode, label, left, right);
 }
 
 int generator_init(Generator *generator, FILE *output)
@@ -411,6 +436,28 @@ int generator_emit_or(Generator *generator, const char *destination,
                       const char *left, const char *right)
 {
     return emit_binary_instruction(generator, "OR", destination, left, right);
+}
+
+int generator_emit_label(Generator *generator, const char *label)
+{
+    return emit_jump_instruction(generator, "LABEL", label);
+}
+
+int generator_emit_jump(Generator *generator, const char *label)
+{
+    return emit_jump_instruction(generator, "JUMP", label);
+}
+
+int generator_emit_jumpifeq(Generator *generator, const char *label,
+                            const char *left, const char *right)
+{
+    return emit_conditional_jump(generator, "JUMPIFEQ", label, left, right);
+}
+
+int generator_emit_jumpifneq(Generator *generator, const char *label,
+                             const char *left, const char *right)
+{
+    return emit_conditional_jump(generator, "JUMPIFNEQ", label, left, right);
 }
 
 int generator_make_temporary(Generator *generator, char *buffer,
