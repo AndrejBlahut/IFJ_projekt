@@ -47,6 +47,16 @@ int main(void)
         "EXIT int@0\n";
     static const char escape_input[] = {'A', '\n', '#', '\\', '\t', '\0'};
     static const char escape_expected[] = "string@A\\010\\035\\092\\009\\000";
+    static const char arithmetic_expected[] =
+        "DEFVAR LF@result\n"
+        "ADD LF@result int@1 int@-2\n"
+        "SUB LF@result int@1 int@-2\n"
+        "MUL LF@result int@1 int@-2\n"
+        "IDIV LF@result int@1 int@-2\n"
+        "DIV LF@result float@0x1.4p+1 float@0x1.0p+0\n"
+        "INT2FLOAT LF@result int@-5\n";
+    char int_literal[64];
+    char float_literal[64];
     char temporary[32];
     char label[32];
     FILE *file = tmpfile();
@@ -63,6 +73,45 @@ int main(void)
     }
     expect_text(file, expected);
 
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    if (generator_format_int_literal(int_literal, sizeof(int_literal), 0) !=
+            0 ||
+        strcmp(int_literal, "int@0") != 0 ||
+        generator_format_int_literal(int_literal, sizeof(int_literal), -5) !=
+            0 ||
+        strcmp(int_literal, "int@-5") != 0 ||
+        generator_format_int_literal(int_literal, sizeof(int_literal), 100) !=
+            0 ||
+        strcmp(int_literal, "int@100") != 0 ||
+        generator_format_float_literal(float_literal, sizeof(float_literal),
+                                       0.0) != 0 ||
+        strcmp(float_literal, "float@0x0p+0") != 0 ||
+        generator_format_float_literal(float_literal, sizeof(float_literal),
+                                       -2.5) != 0 ||
+        strcmp(float_literal, "float@-0x1.4p+1") != 0) {
+        fail("formatovani ciselnych literalu selhalo");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        generator_emit_defvar(&generator, "LF", "result") != 0 ||
+        generator_emit_add(&generator, "LF@result", "int@1", "int@-2") !=
+            0 ||
+        generator_emit_sub(&generator, "LF@result", "int@1", "int@-2") !=
+            0 ||
+        generator_emit_mul(&generator, "LF@result", "int@1", "int@-2") !=
+            0 ||
+        generator_emit_idiv(&generator, "LF@result", "int@1", "int@-2") !=
+            0 ||
+        generator_emit_div(&generator, "LF@result", "float@0x1.4p+1",
+                           "float@0x1.0p+0") != 0 ||
+        generator_emit_int2float(&generator, "LF@result", "int@-5") != 0) {
+        fail("generovani aritmetickych instrukci selhalo");
+    }
+    expect_text(file, arithmetic_expected);
     if (fclose(file) != 0) {
         fail("fclose selhal");
     }

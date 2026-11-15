@@ -192,6 +192,18 @@ static int write_string_payload(Generator *generator, const char *value,
     return 0;
 }
 
+static int emit_binary_instruction(Generator *generator, const char *opcode,
+                                   const char *destination, const char *left,
+                                   const char *right)
+{
+    if (opcode == NULL || !valid_variable(destination) ||
+        !valid_symbol(left) || !valid_symbol(right)) {
+        return -1;
+    }
+    return write_line(generator, "%s %s %s %s", opcode, destination, left,
+                      right);
+}
+
 int generator_init(Generator *generator, FILE *output)
 {
     if (generator == NULL || output == NULL) {
@@ -289,6 +301,70 @@ int generator_emit_string_constant(Generator *generator, const char *value,
         return -1;
     }
     return write_string_payload(generator, value, length);
+}
+
+int generator_format_int_literal(char *buffer, size_t buffer_size,
+                                 long long value)
+{
+    int written;
+
+    if (buffer == NULL || buffer_size == 0) {
+        return -1;
+    }
+    written = snprintf(buffer, buffer_size, "int@%lld", value);
+    return written < 0 || (size_t)written >= buffer_size ? -1 : 0;
+}
+
+int generator_format_float_literal(char *buffer, size_t buffer_size,
+                                  double value)
+{
+    int written;
+
+    if (buffer == NULL || buffer_size == 0) {
+        return -1;
+    }
+    written = snprintf(buffer, buffer_size, "float@%a", value);
+    return written < 0 || (size_t)written >= buffer_size ? -1 : 0;
+}
+
+int generator_emit_add(Generator *generator, const char *destination,
+                       const char *left, const char *right)
+{
+    return emit_binary_instruction(generator, "ADD", destination, left, right);
+}
+
+int generator_emit_sub(Generator *generator, const char *destination,
+                       const char *left, const char *right)
+{
+    return emit_binary_instruction(generator, "SUB", destination, left, right);
+}
+
+int generator_emit_mul(Generator *generator, const char *destination,
+                       const char *left, const char *right)
+{
+    return emit_binary_instruction(generator, "MUL", destination, left, right);
+}
+
+int generator_emit_idiv(Generator *generator, const char *destination,
+                        const char *left, const char *right)
+{
+    return emit_binary_instruction(generator, "IDIV", destination, left,
+                                   right);
+}
+
+int generator_emit_div(Generator *generator, const char *destination,
+                       const char *left, const char *right)
+{
+    return emit_binary_instruction(generator, "DIV", destination, left, right);
+}
+
+int generator_emit_int2float(Generator *generator, const char *destination,
+                             const char *source)
+{
+    if (!valid_variable(destination) || !valid_symbol(source)) {
+        return -1;
+    }
+    return write_line(generator, "INT2FLOAT %s %s", destination, source);
 }
 
 int generator_make_temporary(Generator *generator, char *buffer,

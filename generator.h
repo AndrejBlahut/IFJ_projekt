@@ -39,6 +39,38 @@ int generator_emit_exit(Generator *generator, const char *symbol);
 int generator_emit_string_constant(Generator *generator, const char *value,
                                    size_t length);
 
+/** Naformatuje celočíselnou konstantu jako operand int@... . */
+int generator_format_int_literal(char *buffer, size_t buffer_size,
+                                 long long value);
+
+/** Naformatuje desetinnou konstantu jako operand float@... podle %a. */
+int generator_format_float_literal(char *buffer, size_t buffer_size,
+                                  double value);
+
+/** Vypise instrukci ADD bez typove konverze operandu. */
+int generator_emit_add(Generator *generator, const char *destination,
+                       const char *left, const char *right);
+
+/** Vypise instrukci SUB bez typove konverze operandu. */
+int generator_emit_sub(Generator *generator, const char *destination,
+                       const char *left, const char *right);
+
+/** Vypise instrukci MUL bez typove konverze operandu. */
+int generator_emit_mul(Generator *generator, const char *destination,
+                       const char *left, const char *right);
+
+/** Vypise instrukci IDIV bez typove konverze operandu. */
+int generator_emit_idiv(Generator *generator, const char *destination,
+                        const char *left, const char *right);
+
+/** Vypise instrukci DIV bez typove konverze operandu. */
+int generator_emit_div(Generator *generator, const char *destination,
+                       const char *left, const char *right);
+
+/** Vypise instrukci INT2FLOAT bez automatickeho rozhodovani o typu. */
+int generator_emit_int2float(Generator *generator, const char *destination,
+                             const char *source);
+
 /** Vygeneruje nove jmeno lokalniho docasneho identifikatoru. */
 int generator_make_temporary(Generator *generator, char *buffer,
                              size_t buffer_size);
