@@ -102,6 +102,36 @@ int main(void)
         "PUSHS LF@result\n"
         "POPFRAME\n"
         "RETURN\n";
+    static const char factorial_expected[] =
+        ".IFJcode26\n"
+        "DEFVAR GF@result\n"
+        "CREATEFRAME\n"
+        "DEFVAR TF@n\n"
+        "MOVE TF@n int@5\n"
+        "CALL factorial\n"
+        "POPS GF@result\n"
+        "WRITE GF@result\n"
+        "EXIT int@0\n"
+        "LABEL factorial\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@result\n"
+        "DEFVAR LF@next_n\n"
+        "DEFVAR LF@recursive_result\n"
+        "JUMPIFEQ factorial_base LF@n int@0\n"
+        "SUB LF@next_n LF@n int@1\n"
+        "CREATEFRAME\n"
+        "DEFVAR TF@n\n"
+        "MOVE TF@n LF@next_n\n"
+        "CALL factorial\n"
+        "POPS LF@recursive_result\n"
+        "MUL LF@result LF@n LF@recursive_result\n"
+        "JUMP factorial_end\n"
+        "LABEL factorial_base\n"
+        "MOVE LF@result int@1\n"
+        "LABEL factorial_end\n"
+        "PUSHS LF@result\n"
+        "POPFRAME\n"
+        "RETURN\n";
     char int_literal[64];
     char float_literal[64];
     char temporary[32];
@@ -159,6 +189,46 @@ int main(void)
         fail("generovani aritmetickych instrukci selhalo");
     }
     expect_text(file, arithmetic_expected);
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        generator_emit_header(&generator) != 0 ||
+        generator_emit_defvar(&generator, "GF", "result") != 0 ||
+        generator_emit_createframe(&generator) != 0 ||
+        generator_emit_defvar(&generator, "TF", "n") != 0 ||
+        generator_emit_move(&generator, "TF@n", "int@5") != 0 ||
+        generator_emit_call(&generator, "factorial") != 0 ||
+        generator_emit_pops(&generator, "GF@result") != 0 ||
+        generator_emit_write(&generator, "GF@result") != 0 ||
+        generator_emit_exit(&generator, "int@0") != 0 ||
+        generator_emit_label(&generator, "factorial") != 0 ||
+        generator_emit_pushframe(&generator) != 0 ||
+        generator_emit_defvar(&generator, "LF", "result") != 0 ||
+        generator_emit_defvar(&generator, "LF", "next_n") != 0 ||
+        generator_emit_defvar(&generator, "LF", "recursive_result") != 0 ||
+        generator_emit_jumpifeq(&generator, "factorial_base", "LF@n",
+                                "int@0") != 0 ||
+        generator_emit_sub(&generator, "LF@next_n", "LF@n", "int@1") != 0 ||
+        generator_emit_createframe(&generator) != 0 ||
+        generator_emit_defvar(&generator, "TF", "n") != 0 ||
+        generator_emit_move(&generator, "TF@n", "LF@next_n") != 0 ||
+        generator_emit_call(&generator, "factorial") != 0 ||
+        generator_emit_pops(&generator, "LF@recursive_result") != 0 ||
+        generator_emit_mul(&generator, "LF@result", "LF@n",
+                           "LF@recursive_result") != 0 ||
+        generator_emit_jump(&generator, "factorial_end") != 0 ||
+        generator_emit_label(&generator, "factorial_base") != 0 ||
+        generator_emit_move(&generator, "LF@result", "int@1") != 0 ||
+        generator_emit_label(&generator, "factorial_end") != 0 ||
+        generator_emit_pushs(&generator, "LF@result") != 0 ||
+        generator_emit_popframe(&generator) != 0 ||
+        generator_emit_return(&generator) != 0) {
+        fail("generovani rekurzivniho faktorialu selhalo");
+    }
+    expect_text(file, factorial_expected);
     if (fclose(file) != 0) {
         fail("fclose selhal");
     }
