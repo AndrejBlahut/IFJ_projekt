@@ -124,6 +124,12 @@ int generator_emit_call(Generator *generator, const char *label);
 /** Vypise instrukci RETURN bez operandu. */
 int generator_emit_return(Generator *generator);
 
+/** Vypise PUSHS pro platny symbol. */
+int generator_emit_pushs(Generator *generator, const char *symbol);
+
+/** Vypise POPS pro platnou promennou. */
+int generator_emit_pops(Generator *generator, const char *destination);
+
 /** Vygeneruje nove jmeno lokalniho docasneho identifikatoru. */
 int generator_make_temporary(Generator *generator, char *buffer,
                              size_t buffer_size);

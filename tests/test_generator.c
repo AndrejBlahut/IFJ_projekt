@@ -76,6 +76,32 @@ int main(void)
         "PUSHFRAME\n"
         "POPFRAME\n"
         "RETURN\n";
+    static const char stack_expected[] =
+        "PUSHS int@42\n"
+        "POPS LF@result\n"
+        "PUSHS float@0x1.4p+1\n"
+        "PUSHS string@hello\n"
+        "PUSHS nil@nil\n"
+        "POPS GF@global\n"
+        "POPS LF@local\n"
+        "POPS TF@temporary\n";
+    static const char stack_program_expected[] =
+        ".IFJcode26\n"
+        "DEFVAR GF@result\n"
+        "CREATEFRAME\n"
+        "DEFVAR TF@arg0\n"
+        "MOVE TF@arg0 int@41\n"
+        "CALL increment\n"
+        "POPS GF@result\n"
+        "WRITE GF@result\n"
+        "EXIT int@0\n"
+        "LABEL increment\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@result\n"
+        "ADD LF@result LF@arg0 int@1\n"
+        "PUSHS LF@result\n"
+        "POPFRAME\n"
+        "RETURN\n";
     char int_literal[64];
     char float_literal[64];
     char temporary[32];
@@ -133,6 +159,55 @@ int main(void)
         fail("generovani aritmetickych instrukci selhalo");
     }
     expect_text(file, arithmetic_expected);
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        generator_emit_pushs(&generator, "int@42") != 0 ||
+        generator_emit_pops(&generator, "LF@result") != 0 ||
+        generator_emit_pushs(&generator, "float@0x1.4p+1") != 0 ||
+        generator_emit_pushs(&generator, "string@hello") != 0 ||
+        generator_emit_pushs(&generator, "nil@nil") != 0 ||
+        generator_emit_pops(&generator, "GF@global") != 0 ||
+        generator_emit_pops(&generator, "LF@local") != 0 ||
+        generator_emit_pops(&generator, "TF@temporary") != 0) {
+        fail("generovani zasobnikovych instrukci selhalo");
+    }
+    expect_text(file, stack_expected);
+    expect_failure(generator_emit_pushs(&generator, "unknown@value"),
+                   "neplatny operand PUSHS byl prijat");
+    expect_failure(generator_emit_pops(&generator, "int@42"),
+                   "neplatny cil POPS byl prijat");
+    expect_failure(generator_emit_pops(&generator, "LF@bad.name"),
+                   "neplatne jmeno POPS bylo prijato");
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        generator_emit_header(&generator) != 0 ||
+        generator_emit_defvar(&generator, "GF", "result") != 0 ||
+        generator_emit_createframe(&generator) != 0 ||
+        generator_emit_defvar(&generator, "TF", "arg0") != 0 ||
+        generator_emit_move(&generator, "TF@arg0", "int@41") != 0 ||
+        generator_emit_call(&generator, "increment") != 0 ||
+        generator_emit_pops(&generator, "GF@result") != 0 ||
+        generator_emit_write(&generator, "GF@result") != 0 ||
+        generator_emit_exit(&generator, "int@0") != 0 ||
+        generator_emit_label(&generator, "increment") != 0 ||
+        generator_emit_pushframe(&generator) != 0 ||
+        generator_emit_defvar(&generator, "LF", "result") != 0 ||
+        generator_emit_add(&generator, "LF@result", "LF@arg0", "int@1") !=
+            0 ||
+        generator_emit_pushs(&generator, "LF@result") != 0 ||
+        generator_emit_popframe(&generator) != 0 ||
+        generator_emit_return(&generator) != 0) {
+        fail("synteticky program se zasobnikem selhal");
+    }
+    expect_text(file, stack_program_expected);
     if (fclose(file) != 0) {
         fail("fclose selhal");
     }
