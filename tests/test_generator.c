@@ -36,7 +36,74 @@ static void expect_failure(int result, const char *message)
     }
 }
 
-int main(void)
+/* AI-generated: Builds the recursive factorial program for tests and export. */
+static int emit_factorial_program(Generator *generator)
+{
+    if (generator == NULL || generator_emit_header(generator) != 0 ||
+        generator_emit_defvar(generator, "GF", "result") != 0 ||
+        generator_emit_createframe(generator) != 0 ||
+        generator_emit_defvar(generator, "TF", "n") != 0 ||
+        generator_emit_move(generator, "TF@n", "int@5") != 0 ||
+        generator_emit_call(generator, "factorial") != 0 ||
+        generator_emit_pops(generator, "GF@result") != 0 ||
+        generator_emit_write(generator, "GF@result") != 0 ||
+        generator_emit_exit(generator, "int@0") != 0 ||
+        generator_emit_label(generator, "factorial") != 0 ||
+        generator_emit_pushframe(generator) != 0 ||
+        generator_emit_defvar(generator, "LF", "result") != 0 ||
+        generator_emit_defvar(generator, "LF", "next_n") != 0 ||
+        generator_emit_defvar(generator, "LF", "recursive_result") != 0 ||
+        generator_emit_jumpifeq(generator, "factorial_base", "LF@n",
+                                "int@0") != 0 ||
+        generator_emit_sub(generator, "LF@next_n", "LF@n", "int@1") != 0 ||
+        generator_emit_createframe(generator) != 0 ||
+        generator_emit_defvar(generator, "TF", "n") != 0 ||
+        generator_emit_move(generator, "TF@n", "LF@next_n") != 0 ||
+        generator_emit_call(generator, "factorial") != 0 ||
+        generator_emit_pops(generator, "LF@recursive_result") != 0 ||
+        generator_emit_mul(generator, "LF@result", "LF@n",
+                           "LF@recursive_result") != 0 ||
+        generator_emit_jump(generator, "factorial_end") != 0 ||
+        generator_emit_label(generator, "factorial_base") != 0 ||
+        generator_emit_move(generator, "LF@result", "int@1") != 0 ||
+        generator_emit_label(generator, "factorial_end") != 0 ||
+        generator_emit_pushs(generator, "LF@result") != 0 ||
+        generator_emit_popframe(generator) != 0 ||
+        generator_emit_return(generator) != 0) {
+        return -1;
+    }
+
+    return 0;
+}
+
+/* AI-generated: Exports the generated factorial program to a requested path. */
+static int export_factorial_program(const char *path)
+{
+    FILE *file;
+    Generator generator;
+    int result;
+
+    if (path == NULL || path[0] == '\0') {
+        return -1;
+    }
+
+    file = fopen(path, "w");
+    if (file == NULL) {
+        return -1;
+    }
+
+    result = generator_init(&generator, file);
+    if (result == 0) {
+        result = emit_factorial_program(&generator);
+    }
+    if (fclose(file) != 0) {
+        result = -1;
+    }
+
+    return result;
+}
+
+int main(int argc, char **argv)
 {
     static const char expected[] =
         ".IFJcode26\n"
@@ -139,6 +206,10 @@ int main(void)
     FILE *file = tmpfile();
     Generator generator;
 
+    if (argc != 1 && (argc != 3 || strcmp(argv[1], "--export-factorial") != 0)) {
+        fail("pouziti: test_generator [--export-factorial CESTA]");
+    }
+
     if (file == NULL || generator_init(&generator, file) != 0 ||
         generator_emit_header(&generator) != 0 ||
         generator_emit_defvar(&generator, "GF", "result") != 0 ||
@@ -195,37 +266,7 @@ int main(void)
 
     file = tmpfile();
     if (file == NULL || generator_init(&generator, file) != 0 ||
-        generator_emit_header(&generator) != 0 ||
-        generator_emit_defvar(&generator, "GF", "result") != 0 ||
-        generator_emit_createframe(&generator) != 0 ||
-        generator_emit_defvar(&generator, "TF", "n") != 0 ||
-        generator_emit_move(&generator, "TF@n", "int@5") != 0 ||
-        generator_emit_call(&generator, "factorial") != 0 ||
-        generator_emit_pops(&generator, "GF@result") != 0 ||
-        generator_emit_write(&generator, "GF@result") != 0 ||
-        generator_emit_exit(&generator, "int@0") != 0 ||
-        generator_emit_label(&generator, "factorial") != 0 ||
-        generator_emit_pushframe(&generator) != 0 ||
-        generator_emit_defvar(&generator, "LF", "result") != 0 ||
-        generator_emit_defvar(&generator, "LF", "next_n") != 0 ||
-        generator_emit_defvar(&generator, "LF", "recursive_result") != 0 ||
-        generator_emit_jumpifeq(&generator, "factorial_base", "LF@n",
-                                "int@0") != 0 ||
-        generator_emit_sub(&generator, "LF@next_n", "LF@n", "int@1") != 0 ||
-        generator_emit_createframe(&generator) != 0 ||
-        generator_emit_defvar(&generator, "TF", "n") != 0 ||
-        generator_emit_move(&generator, "TF@n", "LF@next_n") != 0 ||
-        generator_emit_call(&generator, "factorial") != 0 ||
-        generator_emit_pops(&generator, "LF@recursive_result") != 0 ||
-        generator_emit_mul(&generator, "LF@result", "LF@n",
-                           "LF@recursive_result") != 0 ||
-        generator_emit_jump(&generator, "factorial_end") != 0 ||
-        generator_emit_label(&generator, "factorial_base") != 0 ||
-        generator_emit_move(&generator, "LF@result", "int@1") != 0 ||
-        generator_emit_label(&generator, "factorial_end") != 0 ||
-        generator_emit_pushs(&generator, "LF@result") != 0 ||
-        generator_emit_popframe(&generator) != 0 ||
-        generator_emit_return(&generator) != 0) {
+        emit_factorial_program(&generator) != 0) {
         fail("generovani rekurzivniho faktorialu selhalo");
     }
     expect_text(file, factorial_expected);
@@ -416,6 +457,10 @@ int main(void)
         generator_make_label(&generator, label, sizeof(label)) != 0 ||
         strcmp(label, "%label1") != 0) {
         fail("generovani unikatnich jmen selhalo");
+    }
+
+    if (argc == 3 && export_factorial_program(argv[2]) != 0) {
+        fail("export rekurzivniho faktorialu selhal");
     }
 
     puts("test_generator: OK");
