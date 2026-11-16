@@ -32,6 +32,19 @@ int generator_emit_write(Generator *generator, const char *symbol);
 int generator_emit_read(Generator *generator, const char *destination,
                         const char *type);
 
+/** Vypise instrukci STRLEN pro symbol typu retezec. */
+int generator_emit_strlen(Generator *generator, const char *destination,
+                          const char *symbol);
+
+/** Vypise instrukci CONCAT pro dva symboly typu retezec. */
+int generator_emit_concat(Generator *generator, const char *destination,
+                          const char *left, const char *right);
+
+/** Vypise instrukci GETCHAR pro retezec a ciselny index. */
+int generator_emit_getchar(Generator *generator, const char *destination,
+                           const char *string_symbol,
+                           const char *index_symbol);
+
 /** Vypise instrukci WRITE pro retezec v nativnim C zapisu. */
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length);

@@ -171,6 +171,13 @@ int main(int argc, char **argv)
         "READ LF@b float\n"
         "READ TF@c string\n"
         "READ GF@flag bool\n";
+    static const char string_instruction_expected[] =
+        "STRLEN GF@length string@hello\n"
+        "CONCAT LF@result string@hello string@world\n"
+        "GETCHAR TF@character string@abc int@1\n"
+        "STRLEN GF@length LF@text\n"
+        "CONCAT LF@result LF@left TF@right\n"
+        "GETCHAR TF@character LF@text GF@index\n";
     static const char escape_input[] = {'A', '\n', '#', '\\', '\t', '\0'};
     static const char escape_expected[] = "string@A\\010\\035\\092\\009\\000";
     static const char arithmetic_expected[] =
@@ -308,6 +315,58 @@ int main(int argc, char **argv)
     }
     expect_text(file, expected);
 
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0) {
+        fail("tmpfile nebo inicializace selhaly");
+    }
+    expect_failure(generator_emit_strlen(&generator, NULL, "string@hello"),
+                   "NULL cil STRLEN byl prijat");
+    expect_failure(generator_emit_strlen(&generator, "GF@length", NULL),
+                   "NULL symbol STRLEN byl prijat");
+    expect_failure(generator_emit_concat(&generator, NULL, "string@a",
+                                         "string@b"),
+                   "NULL cil CONCAT byl prijat");
+    expect_failure(generator_emit_concat(&generator, "LF@result", NULL,
+                                         "string@b"),
+                   "NULL levy symbol CONCAT byl prijat");
+    expect_failure(generator_emit_concat(&generator, "LF@result", "string@a",
+                                         NULL),
+                   "NULL pravy symbol CONCAT byl prijat");
+    expect_failure(generator_emit_getchar(&generator, NULL, "string@abc",
+                                          "int@1"),
+                   "NULL cil GETCHAR byl prijat");
+    expect_failure(generator_emit_getchar(&generator, "TF@character", NULL,
+                                          "int@1"),
+                   "NULL retezec GETCHAR byl prijat");
+    expect_failure(generator_emit_getchar(&generator, "TF@character",
+                                          "string@abc", NULL),
+                   "NULL index GETCHAR byl prijat");
+    expect_failure(generator_emit_strlen(&generator, "invalid", "string@a"),
+                   "neplatny cil STRLEN byl prijat");
+    expect_failure(generator_emit_concat(&generator, "LF@result", "bad",
+                                         "string@b"),
+                   "neplatny levy symbol CONCAT byl prijat");
+    expect_failure(generator_emit_getchar(&generator, "TF@character",
+                                          "string@abc", "unknown@value"),
+                   "neplatny index GETCHAR byl prijat");
+    expect_text(file, "");
+    if (generator_emit_strlen(&generator, "GF@length", "string@hello") != 0 ||
+        generator_emit_concat(&generator, "LF@result", "string@hello",
+                              "string@world") != 0 ||
+        generator_emit_getchar(&generator, "TF@character", "string@abc",
+                               "int@1") != 0 ||
+        generator_emit_strlen(&generator, "GF@length", "LF@text") != 0 ||
+        generator_emit_concat(&generator, "LF@result", "LF@left",
+                              "TF@right") != 0 ||
+        generator_emit_getchar(&generator, "TF@character", "LF@text",
+                               "GF@index") != 0) {
+        fail("generovani retezovych instrukci selhalo");
+    }
+    expect_text(file, string_instruction_expected);
     if (fclose(file) != 0) {
         fail("fclose selhal");
     }
