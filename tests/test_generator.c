@@ -103,6 +103,60 @@ static int export_factorial_program(const char *path)
     return result;
 }
 
+/* AI-generated: Builds a small while program for tests and export. */
+static int emit_while_program(Generator *generator)
+{
+    char start_label[32];
+    char end_label[32];
+
+    if (generator == NULL || generator_emit_header(generator) != 0 ||
+        generator_emit_defvar(generator, "GF", "i") != 0 ||
+        generator_emit_defvar(generator, "GF", "condition") != 0 ||
+        generator_emit_move(generator, "GF@i", "int@0") != 0 ||
+        generator_emit_while_begin(generator, start_label,
+                                    sizeof(start_label), end_label,
+                                    sizeof(end_label)) != 0 ||
+        generator_emit_lt(generator, "GF@condition", "GF@i", "int@3") !=
+            0 ||
+        generator_emit_while_condition(generator, "GF@condition",
+                                       end_label) != 0 ||
+        generator_emit_write(generator, "GF@i") != 0 ||
+        generator_emit_add(generator, "GF@i", "GF@i", "int@1") != 0 ||
+        generator_emit_while_end(generator, start_label, end_label) != 0 ||
+        generator_emit_exit(generator, "int@0") != 0) {
+        return -1;
+    }
+
+    return 0;
+}
+
+/* AI-generated: Exports the generated while program to a requested path. */
+static int export_while_program(const char *path)
+{
+    FILE *file;
+    Generator generator;
+    int result;
+
+    if (path == NULL || path[0] == '\0') {
+        return -1;
+    }
+
+    file = fopen(path, "w");
+    if (file == NULL) {
+        return -1;
+    }
+
+    result = generator_init(&generator, file);
+    if (result == 0) {
+        result = emit_while_program(&generator);
+    }
+    if (fclose(file) != 0) {
+        result = -1;
+    }
+
+    return result;
+}
+
 int main(int argc, char **argv)
 {
     static const char expected[] =
@@ -199,6 +253,31 @@ int main(int argc, char **argv)
         "PUSHS LF@result\n"
         "POPFRAME\n"
         "RETURN\n";
+    static const char if_else_expected[] =
+        "JUMPIFEQ %label0 bool@true bool@false\n"
+        "WRITE string@then\n"
+        "JUMP %label1\n"
+        "LABEL %label0\n"
+        "WRITE string@else\n"
+        "LABEL %label1\n";
+    static const char while_expected[] =
+        "LABEL %label0\n"
+        "JUMPIFEQ %label1 bool@true bool@false\n"
+        "JUMP %label0\n"
+        "LABEL %label1\n";
+    static const char while_program_expected[] =
+        ".IFJcode26\n"
+        "DEFVAR GF@i\n"
+        "DEFVAR GF@condition\n"
+        "MOVE GF@i int@0\n"
+        "LABEL %label0\n"
+        "LT GF@condition GF@i int@3\n"
+        "JUMPIFEQ %label1 GF@condition bool@false\n"
+        "WRITE GF@i\n"
+        "ADD GF@i GF@i int@1\n"
+        "JUMP %label0\n"
+        "LABEL %label1\n"
+        "EXIT int@0\n";
     char int_literal[64];
     char float_literal[64];
     char temporary[32];
@@ -206,7 +285,10 @@ int main(int argc, char **argv)
     FILE *file = tmpfile();
     Generator generator;
 
-    if (argc != 1 && (argc != 3 || strcmp(argv[1], "--export-factorial") != 0)) {
+    if (argc != 1 &&
+        (argc != 3 ||
+         (strcmp(argv[1], "--export-factorial") != 0 &&
+          strcmp(argv[1], "--export-while") != 0))) {
         fail("pouziti: test_generator [--export-factorial CESTA]");
     }
 
@@ -221,6 +303,109 @@ int main(int argc, char **argv)
     }
     expect_text(file, expected);
 
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        generator_emit_if_begin(&generator, "bool@true", temporary,
+                                sizeof(temporary), label, sizeof(label)) != 0 ||
+        generator_emit_write_string(&generator, "then", 4) != 0 ||
+        generator_emit_if_else(&generator, temporary, label) != 0 ||
+        generator_emit_write_string(&generator, "else", 4) != 0 ||
+        generator_emit_if_end(&generator, label) != 0) {
+        fail("generovani if/else selhalo");
+    }
+    expect_text(file, if_else_expected);
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        generator_emit_while_begin(&generator, temporary, sizeof(temporary),
+                                   label, sizeof(label)) != 0 ||
+        generator_emit_while_condition(&generator, "bool@true", label) != 0 ||
+        generator_emit_while_end(&generator, temporary, label) != 0) {
+        fail("generovani while selhalo");
+    }
+    expect_text(file, while_expected);
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0) {
+        fail("tmpfile nebo inicializace selhaly");
+    }
+    {
+        char first_else[32];
+        char first_end[32];
+        char second_start[32];
+        char second_end[32];
+        char third_else[32];
+        char third_end[32];
+
+        if (generator_emit_if_begin(&generator, "bool@true", first_else,
+                                    sizeof(first_else), first_end,
+                                    sizeof(first_end)) != 0 ||
+            generator_emit_if_end(&generator, first_end) != 0 ||
+            generator_emit_while_begin(&generator, second_start,
+                                       sizeof(second_start), second_end,
+                                       sizeof(second_end)) != 0 ||
+            generator_emit_while_end(&generator, second_start, second_end) !=
+                0 ||
+            generator_emit_if_begin(&generator, "bool@false", third_else,
+                                    sizeof(third_else), third_end,
+                                    sizeof(third_end)) != 0 ||
+            strcmp(first_else, first_end) == 0 ||
+            strcmp(first_else, second_start) == 0 ||
+            strcmp(first_else, second_end) == 0 ||
+            strcmp(first_else, third_else) == 0 ||
+            strcmp(first_else, third_end) == 0 ||
+            strcmp(first_end, second_start) == 0 ||
+            strcmp(first_end, second_end) == 0 ||
+            strcmp(first_end, third_else) == 0 ||
+            strcmp(first_end, third_end) == 0 ||
+            strcmp(second_start, second_end) == 0 ||
+            strcmp(second_start, third_else) == 0 ||
+            strcmp(second_start, third_end) == 0 ||
+            strcmp(second_end, third_else) == 0 ||
+            strcmp(second_end, third_end) == 0 ||
+            strcmp(third_else, third_end) == 0) {
+            fail("navesti if/else a while nejsou unikatni");
+        }
+    }
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0) {
+        fail("tmpfile nebo inicializace selhaly");
+    }
+    expect_failure(generator_emit_if_begin(&generator, "unknown@value",
+                                           temporary, sizeof(temporary), label,
+                                           sizeof(label)),
+                   "neplatna podminka if byla prijata");
+    if (generator_emit_while_begin(&generator, temporary, sizeof(temporary),
+                                   label, sizeof(label)) != 0) {
+        fail("platny zacatek while byl odmitnut");
+    }
+    expect_failure(generator_emit_while_condition(&generator, "unknown@value",
+                                                  label),
+                   "neplatna podminka while byla prijata");
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        emit_while_program(&generator) != 0) {
+        fail("synteticky program while selhal");
+    }
+    expect_text(file, while_program_expected);
     if (fclose(file) != 0) {
         fail("fclose selhal");
     }
@@ -459,8 +644,15 @@ int main(int argc, char **argv)
         fail("generovani unikatnich jmen selhalo");
     }
 
-    if (argc == 3 && export_factorial_program(argv[2]) != 0) {
-        fail("export rekurzivniho faktorialu selhal");
+    if (argc == 3) {
+        if (strcmp(argv[1], "--export-factorial") == 0 &&
+            export_factorial_program(argv[2]) != 0) {
+            fail("export rekurzivniho faktorialu selhal");
+        }
+        if (strcmp(argv[1], "--export-while") == 0 &&
+            export_while_program(argv[2]) != 0) {
+            fail("export while selhal");
+        }
     }
 
     puts("test_generator: OK");

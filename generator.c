@@ -460,6 +460,61 @@ int generator_emit_jumpifneq(Generator *generator, const char *label,
     return emit_conditional_jump(generator, "JUMPIFNEQ", label, left, right);
 }
 
+/* AI-generated: Simple helpers for structured control-flow tests. */
+int generator_emit_if_begin(Generator *generator, const char *condition,
+                            char *else_label, size_t else_label_size,
+                            char *end_label, size_t end_label_size)
+{
+    if (generator_make_label(generator, else_label, else_label_size) != 0 ||
+        generator_make_label(generator, end_label, end_label_size) != 0) {
+        return -1;
+    }
+    return generator_emit_jumpifeq(generator, else_label, condition,
+                                   "bool@false");
+}
+
+int generator_emit_if_else(Generator *generator, const char *else_label,
+                           const char *end_label)
+{
+    if (generator_emit_jump(generator, end_label) != 0) {
+        return -1;
+    }
+    return generator_emit_label(generator, else_label);
+}
+
+int generator_emit_if_end(Generator *generator, const char *end_label)
+{
+    return generator_emit_label(generator, end_label);
+}
+
+int generator_emit_while_begin(Generator *generator, char *start_label,
+                               size_t start_label_size, char *end_label,
+                               size_t end_label_size)
+{
+    if (generator_make_label(generator, start_label, start_label_size) != 0 ||
+        generator_make_label(generator, end_label, end_label_size) != 0) {
+        return -1;
+    }
+    return generator_emit_label(generator, start_label);
+}
+
+int generator_emit_while_condition(Generator *generator,
+                                   const char *condition,
+                                   const char *end_label)
+{
+    return generator_emit_jumpifeq(generator, end_label, condition,
+                                   "bool@false");
+}
+
+int generator_emit_while_end(Generator *generator, const char *start_label,
+                             const char *end_label)
+{
+    if (generator_emit_jump(generator, start_label) != 0) {
+        return -1;
+    }
+    return generator_emit_label(generator, end_label);
+}
+
 int generator_emit_createframe(Generator *generator)
 {
     return write_line(generator, "CREATEFRAME");
