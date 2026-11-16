@@ -302,6 +302,28 @@ int generator_emit_read(Generator *generator, const char *destination,
     return write_line(generator, "READ %s %s", destination, type);
 }
 
+/* AI-generated: Emits the basic IFJcode26 string instructions. */
+int generator_emit_strlen(Generator *generator, const char *destination,
+                          const char *symbol)
+{
+    return emit_unary_instruction(generator, "STRLEN", destination, symbol);
+}
+
+int generator_emit_concat(Generator *generator, const char *destination,
+                          const char *left, const char *right)
+{
+    return emit_binary_instruction(generator, "CONCAT", destination, left,
+                                   right);
+}
+
+int generator_emit_getchar(Generator *generator, const char *destination,
+                           const char *string_symbol,
+                           const char *index_symbol)
+{
+    return emit_binary_instruction(generator, "GETCHAR", destination,
+                                   string_symbol, index_symbol);
+}
+
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length)
 {
