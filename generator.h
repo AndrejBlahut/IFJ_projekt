@@ -28,6 +28,10 @@ int generator_emit_move(Generator *generator, const char *destination,
 /** Vypise instrukci WRITE pro obecny symbol. */
 int generator_emit_write(Generator *generator, const char *symbol);
 
+/** Vypise instrukci READ pro promennou a typ int, float, string nebo bool. */
+int generator_emit_read(Generator *generator, const char *destination,
+                        const char *type);
+
 /** Vypise instrukci WRITE pro retezec v nativnim C zapisu. */
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length);

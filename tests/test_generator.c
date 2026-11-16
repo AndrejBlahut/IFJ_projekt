@@ -166,6 +166,11 @@ int main(int argc, char **argv)
         "WRITE GF@result\n"
         "WRITE string@\\010\n"
         "EXIT int@0\n";
+    static const char read_expected[] =
+        "READ GF@a int\n"
+        "READ LF@b float\n"
+        "READ TF@c string\n"
+        "READ GF@flag bool\n";
     static const char escape_input[] = {'A', '\n', '#', '\\', '\t', '\0'};
     static const char escape_expected[] = "string@A\\010\\035\\092\\009\\000";
     static const char arithmetic_expected[] =
@@ -303,6 +308,38 @@ int main(int argc, char **argv)
     }
     expect_text(file, expected);
 
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0) {
+        fail("tmpfile nebo inicializace selhaly");
+    }
+    expect_failure(generator_emit_read(&generator, NULL, "int"),
+                   "NULL cil READ byl prijat");
+    expect_failure(generator_emit_read(&generator, "GF@a", NULL),
+                   "NULL typ READ byl prijat");
+    expect_failure(generator_emit_read(&generator, "bad", "int"),
+                   "neplatny cil READ byl prijat");
+    expect_failure(generator_emit_read(&generator, "GF@a", ""),
+                   "prazdny typ READ byl prijat");
+    expect_failure(generator_emit_read(&generator, "GF@a", "Int"),
+                   "typ Int byl prijat");
+    expect_failure(generator_emit_read(&generator, "GF@a", "Double"),
+                   "typ Double byl prijat");
+    expect_failure(generator_emit_read(&generator, "GF@a", "integer"),
+                   "typ integer byl prijat");
+    expect_failure(generator_emit_read(&generator, "GF@a", "nil"),
+                   "typ nil byl prijat");
+    expect_text(file, "");
+    if (generator_emit_read(&generator, "GF@a", "int") != 0 ||
+        generator_emit_read(&generator, "LF@b", "float") != 0 ||
+        generator_emit_read(&generator, "TF@c", "string") != 0 ||
+        generator_emit_read(&generator, "GF@flag", "bool") != 0) {
+        fail("generovani READ selhalo");
+    }
+    expect_text(file, read_expected);
     if (fclose(file) != 0) {
         fail("fclose selhal");
     }
