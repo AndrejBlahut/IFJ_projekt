@@ -380,6 +380,21 @@ int generator_emit_setchar(Generator *generator, const char *destination,
                                    index_symbol, replacement_symbol);
 }
 
+/* AI-generated: Emits the complete callable strLength builtin routine. */
+int generator_emit_builtin_strlen(Generator *generator)
+{
+    if (generator_emit_label(generator, "%builtin_strLength") != 0 ||
+        generator_emit_pushframe(generator) != 0 ||
+        generator_emit_defvar(generator, "LF", "result") != 0 ||
+        generator_emit_strlen(generator, "LF@result", "LF@arg0") != 0 ||
+        generator_emit_pushs(generator, "LF@result") != 0 ||
+        generator_emit_popframe(generator) != 0 ||
+        generator_emit_return(generator) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length)
 {

@@ -157,6 +157,51 @@ static int export_while_program(const char *path)
     return result;
 }
 
+/* AI-generated: Builds a complete strLength call and builtin routine. */
+static int emit_strlength_program(Generator *generator)
+{
+    if (generator == NULL || generator_emit_header(generator) != 0 ||
+        generator_emit_defvar(generator, "GF", "result") != 0 ||
+        generator_emit_createframe(generator) != 0 ||
+        generator_emit_defvar(generator, "TF", "arg0") != 0 ||
+        generator_emit_move(generator, "TF@arg0", "string@hello") != 0 ||
+        generator_emit_call(generator, "%builtin_strLength") != 0 ||
+        generator_emit_pops(generator, "GF@result") != 0 ||
+        generator_emit_write(generator, "GF@result") != 0 ||
+        generator_emit_exit(generator, "int@0") != 0 ||
+        generator_emit_builtin_strlen(generator) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+/* AI-generated: Exports the generated strLength program to a requested path. */
+static int export_strlength_program(const char *path)
+{
+    FILE *file;
+    Generator generator;
+    int result;
+
+    if (path == NULL || path[0] == '\0') {
+        return -1;
+    }
+
+    file = fopen(path, "w");
+    if (file == NULL) {
+        return -1;
+    }
+
+    result = generator_init(&generator, file);
+    if (result == 0) {
+        result = emit_strlength_program(&generator);
+    }
+    if (fclose(file) != 0) {
+        result = -1;
+    }
+
+    return result;
+}
+
 int main(int argc, char **argv)
 {
     static const char expected[] =
@@ -308,6 +353,23 @@ int main(int argc, char **argv)
         "JUMP %label0\n"
         "LABEL %label1\n"
         "EXIT int@0\n";
+    static const char strlength_program_expected[] =
+        ".IFJcode26\n"
+        "DEFVAR GF@result\n"
+        "CREATEFRAME\n"
+        "DEFVAR TF@arg0\n"
+        "MOVE TF@arg0 string@hello\n"
+        "CALL %builtin_strLength\n"
+        "POPS GF@result\n"
+        "WRITE GF@result\n"
+        "EXIT int@0\n"
+        "LABEL %builtin_strLength\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@result\n"
+        "STRLEN LF@result LF@arg0\n"
+        "PUSHS LF@result\n"
+        "POPFRAME\n"
+        "RETURN\n";
     char int_literal[64];
     char float_literal[64];
     char temporary[32];
@@ -318,8 +380,10 @@ int main(int argc, char **argv)
     if (argc != 1 &&
         (argc != 3 ||
          (strcmp(argv[1], "--export-factorial") != 0 &&
-          strcmp(argv[1], "--export-while") != 0))) {
-        fail("pouziti: test_generator [--export-factorial CESTA]");
+          strcmp(argv[1], "--export-while") != 0 &&
+          strcmp(argv[1], "--export-strlength") != 0))) {
+        fail("pouziti: test_generator "
+             "[--export-factorial|--export-while|--export-strlength CESTA]");
     }
 
     if (file == NULL || generator_init(&generator, file) != 0 ||
@@ -842,6 +906,16 @@ int main(int argc, char **argv)
         fail("fclose selhal");
     }
 
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        emit_strlength_program(&generator) != 0) {
+        fail("synteticky program strLength selhal");
+    }
+    expect_text(file, strlength_program_expected);
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
     if (generator_make_temporary(&generator, temporary, sizeof(temporary)) !=
             0 ||
         generator_make_temporary(&generator, temporary, sizeof(temporary)) !=
@@ -862,6 +936,10 @@ int main(int argc, char **argv)
         if (strcmp(argv[1], "--export-while") == 0 &&
             export_while_program(argv[2]) != 0) {
             fail("export while selhal");
+        }
+        if (strcmp(argv[1], "--export-strlength") == 0 &&
+            export_strlength_program(argv[2]) != 0) {
+            fail("export strLength selhal");
         }
     }
 
