@@ -189,6 +189,13 @@ int main(int argc, char **argv)
         "STRI2INT GF@code LF@text GF@index\n"
         "FLOAT2STR TF@text GF@number\n"
         "INT2STR GF@text LF@number\n";
+    static const char type_string_expected[] =
+        "TYPE GF@type int@42\n"
+        "ISINT LF@is_int float@0x1.0p+0\n"
+        "SETCHAR TF@text int@1 string@X\n"
+        "TYPE GF@type LF@value\n"
+        "ISINT LF@is_int GF@number\n"
+        "SETCHAR TF@text GF@index LF@replacement\n";
     static const char escape_input[] = {'A', '\n', '#', '\\', '\t', '\0'};
     static const char escape_expected[] = "string@A\\010\\035\\092\\009\\000";
     static const char arithmetic_expected[] =
@@ -326,6 +333,52 @@ int main(int argc, char **argv)
     }
     expect_text(file, expected);
 
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0) {
+        fail("tmpfile nebo inicializace selhaly");
+    }
+    expect_failure(generator_emit_type(&generator, NULL, "int@42"),
+                   "NULL cil TYPE byl prijat");
+    expect_failure(generator_emit_type(&generator, "GF@type", NULL),
+                   "NULL symbol TYPE byl prijat");
+    expect_failure(generator_emit_isint(&generator, NULL, "int@42"),
+                   "NULL cil ISINT byl prijat");
+    expect_failure(generator_emit_isint(&generator, "LF@is_int", NULL),
+                   "NULL symbol ISINT byl prijat");
+    expect_failure(generator_emit_setchar(&generator, NULL, "int@1",
+                                          "string@X"),
+                   "NULL cil SETCHAR byl prijat");
+    expect_failure(generator_emit_setchar(&generator, "TF@text", NULL,
+                                          "string@X"),
+                   "NULL index SETCHAR byl prijat");
+    expect_failure(generator_emit_setchar(&generator, "TF@text", "int@1",
+                                          NULL),
+                   "NULL nahrada SETCHAR byla prijata");
+    expect_failure(generator_emit_type(&generator, "invalid", "int@42"),
+                   "neplatny cil TYPE byl prijat");
+    expect_failure(generator_emit_isint(&generator, "LF@is_int",
+                                        "unknown@value"),
+                   "neplatny symbol ISINT byl prijat");
+    expect_failure(generator_emit_setchar(&generator, "TF@text", "bad",
+                                          "string@X"),
+                   "neplatny index SETCHAR byl prijat");
+    expect_text(file, "");
+    if (generator_emit_type(&generator, "GF@type", "int@42") != 0 ||
+        generator_emit_isint(&generator, "LF@is_int",
+                             "float@0x1.0p+0") != 0 ||
+        generator_emit_setchar(&generator, "TF@text", "int@1",
+                               "string@X") != 0 ||
+        generator_emit_type(&generator, "GF@type", "LF@value") != 0 ||
+        generator_emit_isint(&generator, "LF@is_int", "GF@number") != 0 ||
+        generator_emit_setchar(&generator, "TF@text", "GF@index",
+                               "LF@replacement") != 0) {
+        fail("generovani typovych a znakovych instrukci selhalo");
+    }
+    expect_text(file, type_string_expected);
     if (fclose(file) != 0) {
         fail("fclose selhal");
     }

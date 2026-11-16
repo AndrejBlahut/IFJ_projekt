@@ -359,6 +359,27 @@ int generator_emit_int2str(Generator *generator, const char *destination,
     return emit_unary_instruction(generator, "INT2STR", destination, symbol);
 }
 
+/* AI-generated: Emits type inspection and string mutation instructions. */
+int generator_emit_type(Generator *generator, const char *destination,
+                        const char *symbol)
+{
+    return emit_unary_instruction(generator, "TYPE", destination, symbol);
+}
+
+int generator_emit_isint(Generator *generator, const char *destination,
+                         const char *symbol)
+{
+    return emit_unary_instruction(generator, "ISINT", destination, symbol);
+}
+
+int generator_emit_setchar(Generator *generator, const char *destination,
+                           const char *index_symbol,
+                           const char *replacement_symbol)
+{
+    return emit_binary_instruction(generator, "SETCHAR", destination,
+                                   index_symbol, replacement_symbol);
+}
+
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length)
 {
