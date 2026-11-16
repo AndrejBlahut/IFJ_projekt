@@ -324,6 +324,41 @@ int generator_emit_getchar(Generator *generator, const char *destination,
                                    string_symbol, index_symbol);
 }
 
+/* AI-generated: Emits scalar conversion and character instructions. */
+int generator_emit_float2int(Generator *generator, const char *destination,
+                             const char *symbol)
+{
+    return emit_unary_instruction(generator, "FLOAT2INT", destination,
+                                  symbol);
+}
+
+int generator_emit_int2char(Generator *generator, const char *destination,
+                            const char *symbol)
+{
+    return emit_unary_instruction(generator, "INT2CHAR", destination, symbol);
+}
+
+int generator_emit_stri2int(Generator *generator, const char *destination,
+                            const char *string_symbol,
+                            const char *index_symbol)
+{
+    return emit_binary_instruction(generator, "STRI2INT", destination,
+                                   string_symbol, index_symbol);
+}
+
+int generator_emit_float2str(Generator *generator, const char *destination,
+                             const char *symbol)
+{
+    return emit_unary_instruction(generator, "FLOAT2STR", destination,
+                                  symbol);
+}
+
+int generator_emit_int2str(Generator *generator, const char *destination,
+                           const char *symbol)
+{
+    return emit_unary_instruction(generator, "INT2STR", destination, symbol);
+}
+
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length)
 {
