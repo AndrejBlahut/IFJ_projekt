@@ -79,6 +79,9 @@ int generator_emit_setchar(Generator *generator, const char *destination,
                            const char *index_symbol,
                            const char *replacement_symbol);
 
+/** Vypise kompletni rutinu vestavene funkce strLength. */
+int generator_emit_builtin_strlen(Generator *generator);
+
 /** Vypise instrukci WRITE pro retezec v nativnim C zapisu. */
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length);
