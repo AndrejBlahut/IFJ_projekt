@@ -290,6 +290,18 @@ int generator_emit_write(Generator *generator, const char *symbol)
     return write_line(generator, "WRITE %s", symbol);
 }
 
+/* AI-generated: Emits READ with one of the four IFJcode26 input types. */
+int generator_emit_read(Generator *generator, const char *destination,
+                        const char *type)
+{
+    if (!valid_variable(destination) || type == NULL || type[0] == '\0' ||
+        (strcmp(type, "int") != 0 && strcmp(type, "float") != 0 &&
+         strcmp(type, "string") != 0 && strcmp(type, "bool") != 0)) {
+        return -1;
+    }
+    return write_line(generator, "READ %s %s", destination, type);
+}
+
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length)
 {
