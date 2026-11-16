@@ -66,6 +66,19 @@ int generator_emit_float2str(Generator *generator, const char *destination,
 int generator_emit_int2str(Generator *generator, const char *destination,
                            const char *symbol);
 
+/** Vypise instrukci TYPE bez kontroly runtime typu. */
+int generator_emit_type(Generator *generator, const char *destination,
+                        const char *symbol);
+
+/** Vypise instrukci ISINT bez kontroly runtime typu. */
+int generator_emit_isint(Generator *generator, const char *destination,
+                         const char *symbol);
+
+/** Vypise instrukci SETCHAR bez kontroly runtime typu a hranic. */
+int generator_emit_setchar(Generator *generator, const char *destination,
+                           const char *index_symbol,
+                           const char *replacement_symbol);
+
 /** Vypise instrukci WRITE pro retezec v nativnim C zapisu. */
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length);
