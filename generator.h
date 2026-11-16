@@ -109,6 +109,32 @@ int generator_emit_jumpifeq(Generator *generator, const char *label,
 int generator_emit_jumpifneq(Generator *generator, const char *label,
                              const char *left, const char *right);
 
+/** Zahaji if/else; typ promenne podminky kontroluje semanticka analyza. */
+int generator_emit_if_begin(Generator *generator, const char *condition,
+                            char *else_label, size_t else_label_size,
+                            char *end_label, size_t end_label_size);
+
+/** Ukonci hlavni vetev if a zahaji vetev else. */
+int generator_emit_if_else(Generator *generator, const char *else_label,
+                           const char *end_label);
+
+/** Vypise konec cele konstrukce if/else. */
+int generator_emit_if_end(Generator *generator, const char *end_label);
+
+/** Zahaji while, vytvori navesti a vypise navesti zacatku cyklu. */
+int generator_emit_while_begin(Generator *generator, char *start_label,
+                               size_t start_label_size, char *end_label,
+                               size_t end_label_size);
+
+/** Vypise test while; podminku je treba predtim aktualizovat v cyklu. */
+int generator_emit_while_condition(Generator *generator,
+                                   const char *condition,
+                                   const char *end_label);
+
+/** Vypise skok na zacatek while a navesti jeho konce. */
+int generator_emit_while_end(Generator *generator, const char *start_label,
+                             const char *end_label);
+
 /** Vypise instrukci CREATEFRAME bez operandu. */
 int generator_emit_createframe(Generator *generator);
 
