@@ -178,6 +178,17 @@ int main(int argc, char **argv)
         "STRLEN GF@length LF@text\n"
         "CONCAT LF@result LF@left TF@right\n"
         "GETCHAR TF@character LF@text GF@index\n";
+    static const char conversion_expected[] =
+        "FLOAT2INT GF@number float@0x1.8p+1\n"
+        "INT2CHAR LF@character int@65\n"
+        "STRI2INT GF@code string@abc int@1\n"
+        "FLOAT2STR TF@text float@0x1.4p+1\n"
+        "INT2STR GF@text int@123\n"
+        "FLOAT2INT LF@number LF@source\n"
+        "INT2CHAR TF@character TF@code\n"
+        "STRI2INT GF@code LF@text GF@index\n"
+        "FLOAT2STR TF@text GF@number\n"
+        "INT2STR GF@text LF@number\n";
     static const char escape_input[] = {'A', '\n', '#', '\\', '\t', '\0'};
     static const char escape_expected[] = "string@A\\010\\035\\092\\009\\000";
     static const char arithmetic_expected[] =
@@ -315,6 +326,56 @@ int main(int argc, char **argv)
     }
     expect_text(file, expected);
 
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0) {
+        fail("tmpfile nebo inicializace selhaly");
+    }
+    expect_failure(generator_emit_float2int(&generator, NULL, "float@1.0"),
+                   "NULL cil FLOAT2INT byl prijat");
+    expect_failure(generator_emit_float2int(&generator, "GF@number", NULL),
+                   "NULL symbol FLOAT2INT byl prijat");
+    expect_failure(generator_emit_int2char(&generator, "bad", "int@65"),
+                   "neplatny cil INT2CHAR byl prijat");
+    expect_failure(generator_emit_int2char(&generator, "LF@character",
+                                           "unknown@value"),
+                   "neplatny symbol INT2CHAR byl prijat");
+    expect_failure(generator_emit_stri2int(&generator, NULL, "string@abc",
+                                           "int@1"),
+                   "NULL cil STRI2INT byl prijat");
+    expect_failure(generator_emit_stri2int(&generator, "GF@code", NULL,
+                                           "int@1"),
+                   "NULL retezec STRI2INT byl prijat");
+    expect_failure(generator_emit_stri2int(&generator, "GF@code", "string@abc",
+                                           NULL),
+                   "NULL index STRI2INT byl prijat");
+    expect_failure(generator_emit_float2str(&generator, "TF@text",
+                                            "invalid"),
+                   "neplatny symbol FLOAT2STR byl prijat");
+    expect_failure(generator_emit_int2str(&generator, "invalid", "int@123"),
+                   "neplatny cil INT2STR byl prijat");
+    expect_text(file, "");
+    if (generator_emit_float2int(&generator, "GF@number",
+                                 "float@0x1.8p+1") != 0 ||
+        generator_emit_int2char(&generator, "LF@character", "int@65") != 0 ||
+        generator_emit_stri2int(&generator, "GF@code", "string@abc",
+                                "int@1") != 0 ||
+        generator_emit_float2str(&generator, "TF@text",
+                                 "float@0x1.4p+1") != 0 ||
+        generator_emit_int2str(&generator, "GF@text", "int@123") != 0 ||
+        generator_emit_float2int(&generator, "LF@number", "LF@source") != 0 ||
+        generator_emit_int2char(&generator, "TF@character", "TF@code") !=
+            0 ||
+        generator_emit_stri2int(&generator, "GF@code", "LF@text",
+                                "GF@index") != 0 ||
+        generator_emit_float2str(&generator, "TF@text", "GF@number") != 0 ||
+        generator_emit_int2str(&generator, "GF@text", "LF@number") != 0) {
+        fail("generovani konverznich instrukci selhalo");
+    }
+    expect_text(file, conversion_expected);
     if (fclose(file) != 0) {
         fail("fclose selhal");
     }
