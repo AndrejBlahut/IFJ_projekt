@@ -82,6 +82,12 @@ int generator_emit_setchar(Generator *generator, const char *destination,
 /** Vypise kompletni rutinu vestavene funkce strLength. */
 int generator_emit_builtin_strlen(Generator *generator);
 
+/** Vypise kompletni rutinu vestavene funkce toInt. */
+int generator_emit_builtin_toint(Generator *generator);
+
+/** Vypise kompletni rutinu vestavene funkce chr. */
+int generator_emit_builtin_chr(Generator *generator);
+
 /** Vypise instrukci WRITE pro retezec v nativnim C zapisu. */
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length);

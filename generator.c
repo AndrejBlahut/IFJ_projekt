@@ -395,6 +395,36 @@ int generator_emit_builtin_strlen(Generator *generator)
     return 0;
 }
 
+/* AI-generated: Emits the complete callable toInt builtin routine. */
+int generator_emit_builtin_toint(Generator *generator)
+{
+    if (generator_emit_label(generator, "%builtin_toInt") != 0 ||
+        generator_emit_pushframe(generator) != 0 ||
+        generator_emit_defvar(generator, "LF", "result") != 0 ||
+        generator_emit_float2int(generator, "LF@result", "LF@arg0") != 0 ||
+        generator_emit_pushs(generator, "LF@result") != 0 ||
+        generator_emit_popframe(generator) != 0 ||
+        generator_emit_return(generator) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+/* AI-generated: Emits the complete callable chr builtin routine. */
+int generator_emit_builtin_chr(Generator *generator)
+{
+    if (generator_emit_label(generator, "%builtin_chr") != 0 ||
+        generator_emit_pushframe(generator) != 0 ||
+        generator_emit_defvar(generator, "LF", "result") != 0 ||
+        generator_emit_int2char(generator, "LF@result", "LF@arg0") != 0 ||
+        generator_emit_pushs(generator, "LF@result") != 0 ||
+        generator_emit_popframe(generator) != 0 ||
+        generator_emit_return(generator) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length)
 {
