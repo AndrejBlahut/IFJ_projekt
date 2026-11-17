@@ -471,6 +471,37 @@ int generator_emit_builtin_readdouble(Generator *generator)
         "%builtin_readDouble_end", "float", "float@0x0p+0");
 }
 
+/* AI-generated: Emits the complete callable ord builtin routine. */
+int generator_emit_builtin_ord(Generator *generator)
+{
+    if (generator_emit_label(generator, "%builtin_ord") != 0 ||
+        generator_emit_pushframe(generator) != 0 ||
+        generator_emit_defvar(generator, "LF", "length") != 0 ||
+        generator_emit_defvar(generator, "LF", "result") != 0 ||
+        generator_emit_defvar(generator, "LF", "is_valid") != 0 ||
+        generator_emit_strlen(generator, "LF@length", "LF@arg0") != 0 ||
+        generator_emit_lt(generator, "LF@is_valid", "LF@arg1", "int@0") !=
+            0 ||
+        generator_emit_jumpifeq(generator, "%builtin_ord_invalid",
+                                "LF@is_valid", "bool@true") != 0 ||
+        generator_emit_lt(generator, "LF@is_valid", "LF@arg1",
+                          "LF@length") != 0 ||
+        generator_emit_jumpifeq(generator, "%builtin_ord_invalid",
+                                "LF@is_valid", "bool@false") != 0 ||
+        generator_emit_stri2int(generator, "LF@result", "LF@arg0",
+                                "LF@arg1") != 0 ||
+        generator_emit_jump(generator, "%builtin_ord_end") != 0 ||
+        generator_emit_label(generator, "%builtin_ord_invalid") != 0 ||
+        generator_emit_move(generator, "LF@result", "int@-1") != 0 ||
+        generator_emit_label(generator, "%builtin_ord_end") != 0 ||
+        generator_emit_pushs(generator, "LF@result") != 0 ||
+        generator_emit_popframe(generator) != 0 ||
+        generator_emit_return(generator) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length)
 {

@@ -378,6 +378,77 @@ static int export_readdouble_program(const char *path)
     return result;
 }
 
+/* AI-generated: Builds calls covering valid and invalid ord indexes. */
+static int emit_ord_program(Generator *generator)
+{
+    if (generator == NULL || generator_emit_header(generator) != 0 ||
+        generator_emit_defvar(generator, "GF", "result") != 0 ||
+        generator_emit_createframe(generator) != 0 ||
+        generator_emit_defvar(generator, "TF", "arg0") != 0 ||
+        generator_emit_defvar(generator, "TF", "arg1") != 0 ||
+        generator_emit_move(generator, "TF@arg0", "string@ABC") != 0 ||
+        generator_emit_move(generator, "TF@arg1", "int@1") != 0 ||
+        generator_emit_call(generator, "%builtin_ord") != 0 ||
+        generator_emit_pops(generator, "GF@result") != 0 ||
+        generator_emit_write(generator, "GF@result") != 0 ||
+        generator_emit_createframe(generator) != 0 ||
+        generator_emit_defvar(generator, "TF", "arg0") != 0 ||
+        generator_emit_defvar(generator, "TF", "arg1") != 0 ||
+        generator_emit_move(generator, "TF@arg0", "string@ABC") != 0 ||
+        generator_emit_move(generator, "TF@arg1", "int@-1") != 0 ||
+        generator_emit_call(generator, "%builtin_ord") != 0 ||
+        generator_emit_pops(generator, "GF@result") != 0 ||
+        generator_emit_write(generator, "GF@result") != 0 ||
+        generator_emit_createframe(generator) != 0 ||
+        generator_emit_defvar(generator, "TF", "arg0") != 0 ||
+        generator_emit_defvar(generator, "TF", "arg1") != 0 ||
+        generator_emit_move(generator, "TF@arg0", "string@ABC") != 0 ||
+        generator_emit_move(generator, "TF@arg1", "int@3") != 0 ||
+        generator_emit_call(generator, "%builtin_ord") != 0 ||
+        generator_emit_pops(generator, "GF@result") != 0 ||
+        generator_emit_write(generator, "GF@result") != 0 ||
+        generator_emit_createframe(generator) != 0 ||
+        generator_emit_defvar(generator, "TF", "arg0") != 0 ||
+        generator_emit_defvar(generator, "TF", "arg1") != 0 ||
+        generator_emit_move(generator, "TF@arg0", "string@") != 0 ||
+        generator_emit_move(generator, "TF@arg1", "int@0") != 0 ||
+        generator_emit_call(generator, "%builtin_ord") != 0 ||
+        generator_emit_pops(generator, "GF@result") != 0 ||
+        generator_emit_write(generator, "GF@result") != 0 ||
+        generator_emit_exit(generator, "int@0") != 0 ||
+        generator_emit_builtin_ord(generator) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+/* AI-generated: Exports the generated ord program to a requested path. */
+static int export_ord_program(const char *path)
+{
+    FILE *file;
+    Generator generator;
+    int result;
+
+    if (path == NULL || path[0] == '\0') {
+        return -1;
+    }
+
+    file = fopen(path, "w");
+    if (file == NULL) {
+        return -1;
+    }
+
+    result = generator_init(&generator, file);
+    if (result == 0) {
+        result = emit_ord_program(&generator);
+    }
+    if (fclose(file) != 0) {
+        result = -1;
+    }
+
+    return result;
+}
+
 int main(int argc, char **argv)
 {
     static const char expected[] =
@@ -628,6 +699,60 @@ int main(int argc, char **argv)
         "PUSHS LF@result\n"
         "POPFRAME\n"
         "RETURN\n";
+    static const char ord_program_expected[] =
+        ".IFJcode26\n"
+        "DEFVAR GF@result\n"
+        "CREATEFRAME\n"
+        "DEFVAR TF@arg0\n"
+        "DEFVAR TF@arg1\n"
+        "MOVE TF@arg0 string@ABC\n"
+        "MOVE TF@arg1 int@1\n"
+        "CALL %builtin_ord\n"
+        "POPS GF@result\n"
+        "WRITE GF@result\n"
+        "CREATEFRAME\n"
+        "DEFVAR TF@arg0\n"
+        "DEFVAR TF@arg1\n"
+        "MOVE TF@arg0 string@ABC\n"
+        "MOVE TF@arg1 int@-1\n"
+        "CALL %builtin_ord\n"
+        "POPS GF@result\n"
+        "WRITE GF@result\n"
+        "CREATEFRAME\n"
+        "DEFVAR TF@arg0\n"
+        "DEFVAR TF@arg1\n"
+        "MOVE TF@arg0 string@ABC\n"
+        "MOVE TF@arg1 int@3\n"
+        "CALL %builtin_ord\n"
+        "POPS GF@result\n"
+        "WRITE GF@result\n"
+        "CREATEFRAME\n"
+        "DEFVAR TF@arg0\n"
+        "DEFVAR TF@arg1\n"
+        "MOVE TF@arg0 string@\n"
+        "MOVE TF@arg1 int@0\n"
+        "CALL %builtin_ord\n"
+        "POPS GF@result\n"
+        "WRITE GF@result\n"
+        "EXIT int@0\n"
+        "LABEL %builtin_ord\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@length\n"
+        "DEFVAR LF@result\n"
+        "DEFVAR LF@is_valid\n"
+        "STRLEN LF@length LF@arg0\n"
+        "LT LF@is_valid LF@arg1 int@0\n"
+        "JUMPIFEQ %builtin_ord_invalid LF@is_valid bool@true\n"
+        "LT LF@is_valid LF@arg1 LF@length\n"
+        "JUMPIFEQ %builtin_ord_invalid LF@is_valid bool@false\n"
+        "STRI2INT LF@result LF@arg0 LF@arg1\n"
+        "JUMP %builtin_ord_end\n"
+        "LABEL %builtin_ord_invalid\n"
+        "MOVE LF@result int@-1\n"
+        "LABEL %builtin_ord_end\n"
+        "PUSHS LF@result\n"
+        "POPFRAME\n"
+        "RETURN\n";
     char int_literal[64];
     char float_literal[64];
     char temporary[32];
@@ -643,11 +768,12 @@ int main(int argc, char **argv)
           strcmp(argv[1], "--export-toint") != 0 &&
           strcmp(argv[1], "--export-chr") != 0 &&
           strcmp(argv[1], "--export-readint") != 0 &&
-          strcmp(argv[1], "--export-readdouble") != 0))) {
+          strcmp(argv[1], "--export-readdouble") != 0 &&
+          strcmp(argv[1], "--export-ord") != 0))) {
         fail("pouziti: test_generator "
              "[--export-factorial|--export-while|--export-strlength|"
              "--export-toint|--export-chr|--export-readint|"
-             "--export-readdouble CESTA]");
+             "--export-readdouble|--export-ord CESTA]");
     }
 
     if (file == NULL || generator_init(&generator, file) != 0 ||
@@ -1230,6 +1356,18 @@ int main(int argc, char **argv)
     expect_failure(generator_emit_builtin_readdouble(NULL),
                    "NULL generator readDouble byl prijat");
 
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        emit_ord_program(&generator) != 0) {
+        fail("synteticky program ord selhal");
+    }
+    expect_text(file, ord_program_expected);
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+    expect_failure(generator_emit_builtin_ord(NULL),
+                   "NULL generator ord byl prijat");
+
     if (generator_make_temporary(&generator, temporary, sizeof(temporary)) !=
             0 ||
         generator_make_temporary(&generator, temporary, sizeof(temporary)) !=
@@ -1270,6 +1408,10 @@ int main(int argc, char **argv)
         if (strcmp(argv[1], "--export-readdouble") == 0 &&
             export_readdouble_program(argv[2]) != 0) {
             fail("export readDouble selhal");
+        }
+        if (strcmp(argv[1], "--export-ord") == 0 &&
+            export_ord_program(argv[2]) != 0) {
+            fail("export ord selhal");
         }
     }
 
