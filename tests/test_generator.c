@@ -292,6 +292,92 @@ static int export_chr_program(const char *path)
     return result;
 }
 
+/* AI-generated: Builds a complete readInt call and builtin routine. */
+static int emit_readint_program(Generator *generator)
+{
+    if (generator == NULL || generator_emit_header(generator) != 0 ||
+        generator_emit_defvar(generator, "GF", "result") != 0 ||
+        generator_emit_createframe(generator) != 0 ||
+        generator_emit_call(generator, "%builtin_readInt") != 0 ||
+        generator_emit_pops(generator, "GF@result") != 0 ||
+        generator_emit_write(generator, "GF@result") != 0 ||
+        generator_emit_exit(generator, "int@0") != 0 ||
+        generator_emit_builtin_readint(generator) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+/* AI-generated: Exports the generated readInt program to a requested path. */
+static int export_readint_program(const char *path)
+{
+    FILE *file;
+    Generator generator;
+    int result;
+
+    if (path == NULL || path[0] == '\0') {
+        return -1;
+    }
+
+    file = fopen(path, "w");
+    if (file == NULL) {
+        return -1;
+    }
+
+    result = generator_init(&generator, file);
+    if (result == 0) {
+        result = emit_readint_program(&generator);
+    }
+    if (fclose(file) != 0) {
+        result = -1;
+    }
+
+    return result;
+}
+
+/* AI-generated: Builds a complete readDouble call and builtin routine. */
+static int emit_readdouble_program(Generator *generator)
+{
+    if (generator == NULL || generator_emit_header(generator) != 0 ||
+        generator_emit_defvar(generator, "GF", "result") != 0 ||
+        generator_emit_createframe(generator) != 0 ||
+        generator_emit_call(generator, "%builtin_readDouble") != 0 ||
+        generator_emit_pops(generator, "GF@result") != 0 ||
+        generator_emit_write(generator, "GF@result") != 0 ||
+        generator_emit_exit(generator, "int@0") != 0 ||
+        generator_emit_builtin_readdouble(generator) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+/* AI-generated: Exports the generated readDouble program to a requested path. */
+static int export_readdouble_program(const char *path)
+{
+    FILE *file;
+    Generator generator;
+    int result;
+
+    if (path == NULL || path[0] == '\0') {
+        return -1;
+    }
+
+    file = fopen(path, "w");
+    if (file == NULL) {
+        return -1;
+    }
+
+    result = generator_init(&generator, file);
+    if (result == 0) {
+        result = emit_readdouble_program(&generator);
+    }
+    if (fclose(file) != 0) {
+        result = -1;
+    }
+
+    return result;
+}
+
 int main(int argc, char **argv)
 {
     static const char expected[] =
@@ -494,6 +580,54 @@ int main(int argc, char **argv)
         "PUSHS LF@result\n"
         "POPFRAME\n"
         "RETURN\n";
+    static const char readint_program_expected[] =
+        ".IFJcode26\n"
+        "DEFVAR GF@result\n"
+        "CREATEFRAME\n"
+        "CALL %builtin_readInt\n"
+        "POPS GF@result\n"
+        "WRITE GF@result\n"
+        "EXIT int@0\n"
+        "LABEL %builtin_readInt\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@result\n"
+        "DEFVAR LF@read_value\n"
+        "DEFVAR LF@read_type\n"
+        "READ LF@read_value int\n"
+        "TYPE LF@read_type LF@read_value\n"
+        "JUMPIFEQ %builtin_readInt_nil LF@read_type string@nil\n"
+        "MOVE LF@result LF@read_value\n"
+        "JUMP %builtin_readInt_end\n"
+        "LABEL %builtin_readInt_nil\n"
+        "MOVE LF@result int@0\n"
+        "LABEL %builtin_readInt_end\n"
+        "PUSHS LF@result\n"
+        "POPFRAME\n"
+        "RETURN\n";
+    static const char readdouble_program_expected[] =
+        ".IFJcode26\n"
+        "DEFVAR GF@result\n"
+        "CREATEFRAME\n"
+        "CALL %builtin_readDouble\n"
+        "POPS GF@result\n"
+        "WRITE GF@result\n"
+        "EXIT int@0\n"
+        "LABEL %builtin_readDouble\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@result\n"
+        "DEFVAR LF@read_value\n"
+        "DEFVAR LF@read_type\n"
+        "READ LF@read_value float\n"
+        "TYPE LF@read_type LF@read_value\n"
+        "JUMPIFEQ %builtin_readDouble_nil LF@read_type string@nil\n"
+        "MOVE LF@result LF@read_value\n"
+        "JUMP %builtin_readDouble_end\n"
+        "LABEL %builtin_readDouble_nil\n"
+        "MOVE LF@result float@0x0p+0\n"
+        "LABEL %builtin_readDouble_end\n"
+        "PUSHS LF@result\n"
+        "POPFRAME\n"
+        "RETURN\n";
     char int_literal[64];
     char float_literal[64];
     char temporary[32];
@@ -507,10 +641,13 @@ int main(int argc, char **argv)
           strcmp(argv[1], "--export-while") != 0 &&
           strcmp(argv[1], "--export-strlength") != 0 &&
           strcmp(argv[1], "--export-toint") != 0 &&
-          strcmp(argv[1], "--export-chr") != 0))) {
+          strcmp(argv[1], "--export-chr") != 0 &&
+          strcmp(argv[1], "--export-readint") != 0 &&
+          strcmp(argv[1], "--export-readdouble") != 0))) {
         fail("pouziti: test_generator "
              "[--export-factorial|--export-while|--export-strlength|"
-             "--export-toint|--export-chr CESTA]");
+             "--export-toint|--export-chr|--export-readint|"
+             "--export-readdouble CESTA]");
     }
 
     if (file == NULL || generator_init(&generator, file) != 0 ||
@@ -1068,6 +1205,31 @@ int main(int argc, char **argv)
     expect_failure(generator_emit_builtin_chr(NULL),
                    "NULL generator chr byl prijat");
 
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        emit_readint_program(&generator) != 0) {
+        fail("synteticky program readInt selhal");
+    }
+    expect_text(file, readint_program_expected);
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        emit_readdouble_program(&generator) != 0) {
+        fail("synteticky program readDouble selhal");
+    }
+    expect_text(file, readdouble_program_expected);
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+
+    expect_failure(generator_emit_builtin_readint(NULL),
+                   "NULL generator readInt byl prijat");
+    expect_failure(generator_emit_builtin_readdouble(NULL),
+                   "NULL generator readDouble byl prijat");
+
     if (generator_make_temporary(&generator, temporary, sizeof(temporary)) !=
             0 ||
         generator_make_temporary(&generator, temporary, sizeof(temporary)) !=
@@ -1100,6 +1262,14 @@ int main(int argc, char **argv)
         if (strcmp(argv[1], "--export-chr") == 0 &&
             export_chr_program(argv[2]) != 0) {
             fail("export chr selhal");
+        }
+        if (strcmp(argv[1], "--export-readint") == 0 &&
+            export_readint_program(argv[2]) != 0) {
+            fail("export readInt selhal");
+        }
+        if (strcmp(argv[1], "--export-readdouble") == 0 &&
+            export_readdouble_program(argv[2]) != 0) {
+            fail("export readDouble selhal");
         }
     }
 

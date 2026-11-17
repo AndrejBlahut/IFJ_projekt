@@ -88,6 +88,12 @@ int generator_emit_builtin_toint(Generator *generator);
 /** Vypise kompletni rutinu vestavene funkce chr. */
 int generator_emit_builtin_chr(Generator *generator);
 
+/** Vypise kompletni rutinu vestavene funkce readInt. */
+int generator_emit_builtin_readint(Generator *generator);
+
+/** Vypise kompletni rutinu vestavene funkce readDouble. */
+int generator_emit_builtin_readdouble(Generator *generator);
+
 /** Vypise instrukci WRITE pro retezec v nativnim C zapisu. */
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length);
