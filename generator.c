@@ -425,6 +425,52 @@ int generator_emit_builtin_chr(Generator *generator)
     return 0;
 }
 
+/* AI-generated: Emits a numeric input builtin with nil fallback handling. */
+static int emit_builtin_read_numeric(Generator *generator,
+                                     const char *entry_label,
+                                     const char *nil_label,
+                                     const char *end_label,
+                                     const char *type,
+                                     const char *default_value)
+{
+    if (generator_emit_label(generator, entry_label) != 0 ||
+        generator_emit_pushframe(generator) != 0 ||
+        generator_emit_defvar(generator, "LF", "result") != 0 ||
+        generator_emit_defvar(generator, "LF", "read_value") != 0 ||
+        generator_emit_defvar(generator, "LF", "read_type") != 0 ||
+        generator_emit_read(generator, "LF@read_value", type) != 0 ||
+        generator_emit_type(generator, "LF@read_type", "LF@read_value") != 0 ||
+        generator_emit_jumpifeq(generator, nil_label, "LF@read_type",
+                                "string@nil") != 0 ||
+        generator_emit_move(generator, "LF@result", "LF@read_value") != 0 ||
+        generator_emit_jump(generator, end_label) != 0 ||
+        generator_emit_label(generator, nil_label) != 0 ||
+        generator_emit_move(generator, "LF@result", default_value) != 0 ||
+        generator_emit_label(generator, end_label) != 0 ||
+        generator_emit_pushs(generator, "LF@result") != 0 ||
+        generator_emit_popframe(generator) != 0 ||
+        generator_emit_return(generator) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+/* AI-generated: Emits the complete callable readInt builtin routine. */
+int generator_emit_builtin_readint(Generator *generator)
+{
+    return emit_builtin_read_numeric(
+        generator, "%builtin_readInt", "%builtin_readInt_nil",
+        "%builtin_readInt_end", "int", "int@0");
+}
+
+/* AI-generated: Emits the complete callable readDouble builtin routine. */
+int generator_emit_builtin_readdouble(Generator *generator)
+{
+    return emit_builtin_read_numeric(
+        generator, "%builtin_readDouble", "%builtin_readDouble_nil",
+        "%builtin_readDouble_end", "float", "float@0x0p+0");
+}
+
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length)
 {
