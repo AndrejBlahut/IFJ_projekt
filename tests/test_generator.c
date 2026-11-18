@@ -577,6 +577,49 @@ static int export_substr_program(const char *path, const char *scenario)
     return result;
 }
 
+/* AI-generated: Builds a complete readLine call and builtin routine. */
+static int emit_readline_program(Generator *generator)
+{
+    if (generator == NULL || generator_emit_header(generator) != 0 ||
+        generator_emit_defvar(generator, "GF", "result") != 0 ||
+        generator_emit_createframe(generator) != 0 ||
+        generator_emit_call(generator, "%builtin_readLine") != 0 ||
+        generator_emit_pops(generator, "GF@result") != 0 ||
+        generator_emit_write(generator, "GF@result") != 0 ||
+        generator_emit_exit(generator, "int@0") != 0 ||
+        generator_emit_builtin_readline(generator) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+/* AI-generated: Exports the generated readLine program to a requested path. */
+static int export_readline_program(const char *path)
+{
+    FILE *file;
+    Generator generator;
+    int result;
+
+    if (path == NULL || path[0] == '\0') {
+        return -1;
+    }
+
+    file = fopen(path, "w");
+    if (file == NULL) {
+        return -1;
+    }
+
+    result = generator_init(&generator, file);
+    if (result == 0) {
+        result = emit_readline_program(&generator);
+    }
+    if (fclose(file) != 0) {
+        result = -1;
+    }
+
+    return result;
+}
+
 int main(int argc, char **argv)
 {
     static const char expected[] =
@@ -915,6 +958,21 @@ int main(int argc, char **argv)
         "RETURN\n"
         "LABEL %builtin_subStr_error\n"
         "EXIT int@40\n";
+    static const char readline_program_expected[] =
+        ".IFJcode26\n"
+        "DEFVAR GF@result\n"
+        "CREATEFRAME\n"
+        "CALL %builtin_readLine\n"
+        "POPS GF@result\n"
+        "WRITE GF@result\n"
+        "EXIT int@0\n"
+        "LABEL %builtin_readLine\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@result\n"
+        "READ LF@result string\n"
+        "PUSHS LF@result\n"
+        "POPFRAME\n"
+        "RETURN\n";
     char int_literal[64];
     char float_literal[64];
     char temporary[32];
@@ -938,13 +996,14 @@ int main(int argc, char **argv)
             strcmp(argv[1], "--export-chr") == 0 ||
             strcmp(argv[1], "--export-readint") == 0 ||
             strcmp(argv[1], "--export-readdouble") == 0 ||
-            strcmp(argv[1], "--export-ord") == 0)) ||
+            strcmp(argv[1], "--export-ord") == 0 ||
+            strcmp(argv[1], "--export-readline") == 0)) ||
           (argc == 4 && strcmp(argv[1], "--export-substr") == 0 &&
            is_substr_scenario(argv[3])))) {
         fail("pouziti: test_generator "
              "[--export-factorial|--export-while|--export-strlength|"
              "--export-toint|--export-chr|--export-readint|"
-             "--export-readdouble|--export-ord CESTA] "
+             "--export-readdouble|--export-ord|--export-readline CESTA] "
              "[--export-substr CESTA SCENAR]");
     }
 
@@ -1567,6 +1626,18 @@ int main(int argc, char **argv)
         }
     }
 
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        emit_readline_program(&generator) != 0) {
+        fail("synteticky program readLine selhal");
+    }
+    expect_text(file, readline_program_expected);
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+    expect_failure(generator_emit_builtin_readline(NULL),
+                   "NULL generator readLine byl prijat");
+
     if (generator_make_temporary(&generator, temporary, sizeof(temporary)) !=
             0 ||
         generator_make_temporary(&generator, temporary, sizeof(temporary)) !=
@@ -1616,6 +1687,10 @@ int main(int argc, char **argv)
     if (argc == 4 && strcmp(argv[1], "--export-substr") == 0 &&
         export_substr_program(argv[2], argv[3]) != 0) {
         fail("export subStr selhal");
+    }
+    if (argc == 3 && strcmp(argv[1], "--export-readline") == 0 &&
+        export_readline_program(argv[2]) != 0) {
+        fail("export readLine selhal");
     }
 
     puts("test_generator: OK");
