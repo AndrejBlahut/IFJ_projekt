@@ -502,6 +502,62 @@ int generator_emit_builtin_ord(Generator *generator)
     return 0;
 }
 
+/* AI-generated: Emits the complete callable subStr builtin routine. */
+int generator_emit_builtin_substr(Generator *generator)
+{
+    if (generator_emit_label(generator, "%builtin_subStr") != 0 ||
+        generator_emit_pushframe(generator) != 0 ||
+        generator_emit_defvar(generator, "LF", "length") != 0 ||
+        generator_emit_defvar(generator, "LF", "result") != 0 ||
+        generator_emit_defvar(generator, "LF", "index") != 0 ||
+        generator_emit_defvar(generator, "LF", "character") != 0 ||
+        generator_emit_defvar(generator, "LF", "condition") != 0 ||
+        generator_emit_strlen(generator, "LF@length", "LF@arg0") != 0 ||
+        generator_emit_lt(generator, "LF@condition", "LF@arg1", "int@0") !=
+            0 ||
+        generator_emit_jumpifeq(generator, "%builtin_subStr_error",
+                                "LF@condition", "bool@true") != 0 ||
+        generator_emit_lt(generator, "LF@condition", "LF@arg2", "int@0") !=
+            0 ||
+        generator_emit_jumpifeq(generator, "%builtin_subStr_error",
+                                "LF@condition", "bool@true") != 0 ||
+        generator_emit_gt(generator, "LF@condition", "LF@arg1",
+                          "LF@arg2") != 0 ||
+        generator_emit_jumpifeq(generator, "%builtin_subStr_error",
+                                "LF@condition", "bool@true") != 0 ||
+        generator_emit_lt(generator, "LF@condition", "LF@arg1",
+                          "LF@length") != 0 ||
+        generator_emit_jumpifeq(generator, "%builtin_subStr_error",
+                                "LF@condition", "bool@false") != 0 ||
+        generator_emit_gt(generator, "LF@condition", "LF@arg2",
+                          "LF@length") != 0 ||
+        generator_emit_jumpifeq(generator, "%builtin_subStr_error",
+                                "LF@condition", "bool@true") != 0 ||
+        generator_emit_move(generator, "LF@result", "string@") != 0 ||
+        generator_emit_move(generator, "LF@index", "LF@arg1") != 0 ||
+        generator_emit_label(generator, "%builtin_subStr_loop") != 0 ||
+        generator_emit_lt(generator, "LF@condition", "LF@index",
+                          "LF@arg2") != 0 ||
+        generator_emit_jumpifeq(generator, "%builtin_subStr_end",
+                                "LF@condition", "bool@false") != 0 ||
+        generator_emit_getchar(generator, "LF@character", "LF@arg0",
+                               "LF@index") != 0 ||
+        generator_emit_concat(generator, "LF@result", "LF@result",
+                              "LF@character") != 0 ||
+        generator_emit_add(generator, "LF@index", "LF@index", "int@1") !=
+            0 ||
+        generator_emit_jump(generator, "%builtin_subStr_loop") != 0 ||
+        generator_emit_label(generator, "%builtin_subStr_end") != 0 ||
+        generator_emit_pushs(generator, "LF@result") != 0 ||
+        generator_emit_popframe(generator) != 0 ||
+        generator_emit_return(generator) != 0 ||
+        generator_emit_label(generator, "%builtin_subStr_error") != 0 ||
+        generator_emit_exit(generator, "int@40") != 0) {
+        return -1;
+    }
+    return 0;
+}
+
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length)
 {
