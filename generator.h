@@ -100,6 +100,9 @@ int generator_emit_builtin_ord(Generator *generator);
 /** Vypise kompletni rutinu vestavene funkce subStr. */
 int generator_emit_builtin_substr(Generator *generator);
 
+/** Vypise kompletni rutinu vestavene funkce readLine. */
+int generator_emit_builtin_readline(Generator *generator);
+
 /** Vypise instrukci WRITE pro retezec v nativnim C zapisu. */
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length);
