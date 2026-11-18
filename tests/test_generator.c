@@ -449,6 +449,134 @@ static int export_ord_program(const char *path)
     return result;
 }
 
+/* AI-generated: Resolves a named subStr runtime scenario. */
+static int get_substr_scenario(const char *scenario, const char **value,
+                               long long *start, long long *end)
+{
+    if (scenario == NULL || value == NULL || start == NULL || end == NULL) {
+        return -1;
+    }
+    if (strcmp(scenario, "basic") == 0) {
+        *value = "string@abcdef";
+        *start = 1;
+        *end = 4;
+    } else if (strcmp(scenario, "full") == 0) {
+        *value = "string@abcdef";
+        *start = 0;
+        *end = 6;
+    } else if (strcmp(scenario, "empty_middle") == 0) {
+        *value = "string@abcdef";
+        *start = 2;
+        *end = 2;
+    } else if (strcmp(scenario, "empty_start") == 0) {
+        *value = "string@abcdef";
+        *start = 0;
+        *end = 0;
+    } else if (strcmp(scenario, "empty_input") == 0) {
+        *value = "string@";
+        *start = 0;
+        *end = 0;
+    } else if (strcmp(scenario, "negative_start") == 0) {
+        *value = "string@abc";
+        *start = -1;
+        *end = 2;
+    } else if (strcmp(scenario, "negative_end") == 0) {
+        *value = "string@abc";
+        *start = 0;
+        *end = -1;
+    } else if (strcmp(scenario, "reversed") == 0) {
+        *value = "string@abc";
+        *start = 2;
+        *end = 1;
+    } else if (strcmp(scenario, "start_at_length") == 0) {
+        *value = "string@abc";
+        *start = 3;
+        *end = 3;
+    } else if (strcmp(scenario, "end_past_length") == 0) {
+        *value = "string@abc";
+        *start = 0;
+        *end = 4;
+    } else {
+        return -1;
+    }
+    return 0;
+}
+
+/* AI-generated: Checks whether a subStr export scenario is supported. */
+static int is_substr_scenario(const char *scenario)
+{
+    const char *value;
+    long long start;
+    long long end;
+
+    return get_substr_scenario(scenario, &value, &start, &end) == 0;
+}
+
+/* AI-generated: Builds a complete subStr call for one named scenario. */
+static int emit_substr_program(Generator *generator, const char *scenario)
+{
+    const char *value;
+    long long start;
+    long long end;
+    char start_literal[64];
+    char end_literal[64];
+
+    if (generator == NULL ||
+        get_substr_scenario(scenario, &value, &start, &end) != 0 ||
+        generator_format_int_literal(start_literal, sizeof(start_literal),
+                                     start) != 0 ||
+        generator_format_int_literal(end_literal, sizeof(end_literal), end) !=
+            0 ||
+        generator_emit_header(generator) != 0 ||
+        generator_emit_defvar(generator, "GF", "result") != 0 ||
+        generator_emit_createframe(generator) != 0 ||
+        generator_emit_defvar(generator, "TF", "arg0") != 0 ||
+        generator_emit_defvar(generator, "TF", "arg1") != 0 ||
+        generator_emit_defvar(generator, "TF", "arg2") != 0 ||
+        generator_emit_move(generator, "TF@arg0", value) != 0 ||
+        generator_emit_move(generator, "TF@arg1", start_literal) != 0 ||
+        generator_emit_move(generator, "TF@arg2", end_literal) != 0 ||
+        generator_emit_call(generator, "%builtin_subStr") != 0 ||
+        generator_emit_pops(generator, "GF@result") != 0 ||
+        generator_emit_write(generator, "GF@result") != 0 ||
+        generator_emit_exit(generator, "int@0") != 0 ||
+        generator_emit_builtin_substr(generator) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+/* AI-generated: Exports one generated subStr scenario to a requested path. */
+static int export_substr_program(const char *path, const char *scenario)
+{
+    const char *value;
+    long long start;
+    long long end;
+    FILE *file;
+    Generator generator;
+    int result;
+
+    if (path == NULL || path[0] == '\0' ||
+        get_substr_scenario(scenario, &value, &start, &end) != 0) {
+        return -1;
+    }
+
+    file = fopen(path, "w");
+    if (file == NULL) {
+        return -1;
+    }
+
+    result = generator_init(&generator, file);
+    if (result == 0) {
+        result = emit_substr_program(&generator, scenario);
+    }
+    if (fclose(file) != 0) {
+        result = -1;
+    }
+
+    return result;
+}
+
 int main(int argc, char **argv)
 {
     static const char expected[] =
@@ -753,27 +881,71 @@ int main(int argc, char **argv)
         "PUSHS LF@result\n"
         "POPFRAME\n"
         "RETURN\n";
+    static const char substr_routine_expected[] =
+        "LABEL %builtin_subStr\n"
+        "PUSHFRAME\n"
+        "DEFVAR LF@length\n"
+        "DEFVAR LF@result\n"
+        "DEFVAR LF@index\n"
+        "DEFVAR LF@character\n"
+        "DEFVAR LF@condition\n"
+        "STRLEN LF@length LF@arg0\n"
+        "LT LF@condition LF@arg1 int@0\n"
+        "JUMPIFEQ %builtin_subStr_error LF@condition bool@true\n"
+        "LT LF@condition LF@arg2 int@0\n"
+        "JUMPIFEQ %builtin_subStr_error LF@condition bool@true\n"
+        "GT LF@condition LF@arg1 LF@arg2\n"
+        "JUMPIFEQ %builtin_subStr_error LF@condition bool@true\n"
+        "LT LF@condition LF@arg1 LF@length\n"
+        "JUMPIFEQ %builtin_subStr_error LF@condition bool@false\n"
+        "GT LF@condition LF@arg2 LF@length\n"
+        "JUMPIFEQ %builtin_subStr_error LF@condition bool@true\n"
+        "MOVE LF@result string@\n"
+        "MOVE LF@index LF@arg1\n"
+        "LABEL %builtin_subStr_loop\n"
+        "LT LF@condition LF@index LF@arg2\n"
+        "JUMPIFEQ %builtin_subStr_end LF@condition bool@false\n"
+        "GETCHAR LF@character LF@arg0 LF@index\n"
+        "CONCAT LF@result LF@result LF@character\n"
+        "ADD LF@index LF@index int@1\n"
+        "JUMP %builtin_subStr_loop\n"
+        "LABEL %builtin_subStr_end\n"
+        "PUSHS LF@result\n"
+        "POPFRAME\n"
+        "RETURN\n"
+        "LABEL %builtin_subStr_error\n"
+        "EXIT int@40\n";
     char int_literal[64];
     char float_literal[64];
     char temporary[32];
     char label[32];
+    static const char *substr_scenarios[] = {
+        "basic",          "full",          "empty_middle",
+        "empty_start",    "empty_input",   "negative_start",
+        "negative_end",   "reversed",      "start_at_length",
+        "end_past_length",
+    };
+    size_t scenario_index;
     FILE *file = tmpfile();
     Generator generator;
 
     if (argc != 1 &&
-        (argc != 3 ||
-         (strcmp(argv[1], "--export-factorial") != 0 &&
-          strcmp(argv[1], "--export-while") != 0 &&
-          strcmp(argv[1], "--export-strlength") != 0 &&
-          strcmp(argv[1], "--export-toint") != 0 &&
-          strcmp(argv[1], "--export-chr") != 0 &&
-          strcmp(argv[1], "--export-readint") != 0 &&
-          strcmp(argv[1], "--export-readdouble") != 0 &&
-          strcmp(argv[1], "--export-ord") != 0))) {
+        !((argc == 3 &&
+           (strcmp(argv[1], "--export-factorial") == 0 ||
+            strcmp(argv[1], "--export-while") == 0 ||
+            strcmp(argv[1], "--export-strlength") == 0 ||
+            strcmp(argv[1], "--export-toint") == 0 ||
+            strcmp(argv[1], "--export-chr") == 0 ||
+            strcmp(argv[1], "--export-readint") == 0 ||
+            strcmp(argv[1], "--export-readdouble") == 0 ||
+            strcmp(argv[1], "--export-ord") == 0)) ||
+          (argc == 4 && strcmp(argv[1], "--export-substr") == 0 &&
+           is_substr_scenario(argv[3])))) {
         fail("pouziti: test_generator "
              "[--export-factorial|--export-while|--export-strlength|"
              "--export-toint|--export-chr|--export-readint|"
-             "--export-readdouble|--export-ord CESTA]");
+             "--export-readdouble|--export-ord CESTA] "
+             "[--export-substr CESTA SCENAR]");
     }
 
     if (file == NULL || generator_init(&generator, file) != 0 ||
@@ -1368,6 +1540,33 @@ int main(int argc, char **argv)
     expect_failure(generator_emit_builtin_ord(NULL),
                    "NULL generator ord byl prijat");
 
+    file = tmpfile();
+    if (file == NULL || generator_init(&generator, file) != 0 ||
+        generator_emit_builtin_substr(&generator) != 0) {
+        fail("generovani rutiny subStr selhalo");
+    }
+    expect_text(file, substr_routine_expected);
+    if (fclose(file) != 0) {
+        fail("fclose selhal");
+    }
+    expect_failure(generator_emit_builtin_substr(NULL),
+                   "NULL generator subStr byl prijat");
+
+    for (scenario_index = 0;
+         scenario_index < sizeof(substr_scenarios) / sizeof(substr_scenarios[0]);
+         ++scenario_index) {
+        file = tmpfile();
+        if (file == NULL || generator_init(&generator, file) != 0 ||
+            emit_substr_program(&generator, substr_scenarios[scenario_index]) !=
+                0 ||
+            fseek(file, 0, SEEK_END) != 0 || ftell(file) <= 0) {
+            fail("synteticky program subStr selhal");
+        }
+        if (fclose(file) != 0) {
+            fail("fclose selhal");
+        }
+    }
+
     if (generator_make_temporary(&generator, temporary, sizeof(temporary)) !=
             0 ||
         generator_make_temporary(&generator, temporary, sizeof(temporary)) !=
@@ -1413,6 +1612,10 @@ int main(int argc, char **argv)
             export_ord_program(argv[2]) != 0) {
             fail("export ord selhal");
         }
+    }
+    if (argc == 4 && strcmp(argv[1], "--export-substr") == 0 &&
+        export_substr_program(argv[2], argv[3]) != 0) {
+        fail("export subStr selhal");
     }
 
     puts("test_generator: OK");
