@@ -23,7 +23,7 @@ int main(void)
     // Zatim nelze zjistit navratovy typ.
     assert(semantic_get_function_return_type(
         global, "soucet", &result
-    ) == SEMANTIC_TYPE_ERROR);
+    ) == SEMANTIC_PENDING_TYPE);
 
     // Simulujeme odvozeni typu z tela funkce.
     assert(semantic_set_function_return_type(

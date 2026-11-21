@@ -2,14 +2,10 @@
 #define SEMANTIC_H
 
 #include <stdbool.h>
+#include <stddef.h>
+
 #include "symtable.h"
 #include "ast.h"
-
-/* Overi kompatibilitu dvou datovych typu. */
-bool semantic_types_compatible(
-    DataType expected,
-    DataType actual
-);
 
 /* Navratove kody semanticke analyzy. */
 typedef enum {
@@ -20,7 +16,10 @@ typedef enum {
     SEMANTIC_TYPE_ERROR = 6,
     SEMANTIC_IMMUTABLE = 7,
     SEMANTIC_OTHER_ERROR = 10,
-    SEMANTIC_INTERNAL_ERROR = 99
+    SEMANTIC_INTERNAL_ERROR = 99,
+
+    /* Interni stav pro dosud neodvozeny navratovy typ. */
+    SEMANTIC_PENDING_TYPE = 100
 } SemanticResult;
 
 /* Aritmeticke operatory. */
@@ -55,12 +54,10 @@ typedef enum {
     BLOCK_LAST_WHILE
 } BlockLastStatement;
 
-/* Zkontroluje relacni operaci a urci typ vysledku. */
-SemanticResult semantic_check_relational(
-    RelationalOp op,
-    DataType left,
-    DataType right,
-    DataType *result_type
+/* Overi kompatibilitu dvou datovych typu. */
+bool semantic_types_compatible(
+    DataType expected,
+    DataType actual
 );
 
 /* Zkontroluje aritmetickou operaci a urci typ vysledku. */
@@ -71,14 +68,35 @@ SemanticResult semantic_check_arithmetic(
     DataType *result_type
 );
 
-/* Overi prirazeni hodnoty do existujici promenne. */
+/* Zkontroluje relacni operaci a urci typ vysledku. */
+SemanticResult semantic_check_relational(
+    RelationalOp op,
+    DataType left,
+    DataType right,
+    DataType *result_type
+);
+
+/* Zkontroluje unarni minus a urci typ vysledku. */
+SemanticResult semantic_check_unary(
+    UnaryOp op,
+    DataType operand_type,
+    DataType *result_type
+);
+
+/* Overi platnost relacni podminky. */
+SemanticResult semantic_check_condition(
+    DataType condition_type,
+    bool is_relational_expression
+);
+
+/* Zkontroluje prirazeni do existujici promenne. */
 SemanticResult semantic_check_assignment(
     Scope *scope,
     const char *name,
     DataType value_type
 );
 
-/* Zkontroluje deklaraci promenne a ulozi ji do scope. */
+/* Zaregistruje promennou a overi typ inicializace. */
 SemanticResult semantic_declare_variable(
     Scope *scope,
     const char *name,
@@ -122,13 +140,6 @@ SemanticResult semantic_get_function_return_type(
     DataType *return_type
 );
 
-/* Zkontroluje typ hodnoty vracene prikazem return. */
-SemanticResult semantic_check_return(
-    DataType function_return_type,
-    DataType value_type,
-    bool has_value
-);
-
 /* Ulozi odvozeny navratovy typ funkce. */
 SemanticResult semantic_set_function_return_type(
     Scope *scope,
@@ -136,24 +147,18 @@ SemanticResult semantic_set_function_return_type(
     DataType inferred_type
 );
 
+/* Zkontroluje typ hodnoty vracene prikazem return. */
+SemanticResult semantic_check_return(
+    DataType function_return_type,
+    DataType value_type,
+    bool has_value
+);
+
 /* Overi povinnost explicitniho navratoveho typu funkce. */
 SemanticResult semantic_check_function_return_requirement(
     bool has_explicit_return_type,
     bool contains_return,
     bool is_recursive
-);
-
-/* Zkontroluje unarni minus a urci typ vysledku. */
-SemanticResult semantic_check_unary(
-    UnaryOp op,
-    DataType operand_type,
-    DataType *result_type
-);
-
-/* Overi platnost relacni podminky. */
-SemanticResult semantic_check_condition(
-    DataType condition_type,
-    bool is_relational_expression
 );
 
 /* Zaregistruje parametry funkce do jejiho scope. */

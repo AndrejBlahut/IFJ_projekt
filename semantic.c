@@ -1,5 +1,6 @@
 #include "semantic.h"
 #include "ast.h"
+
 #include <string.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -357,9 +358,11 @@ SemanticResult semantic_register_builtins(Scope *global_scope)
     const DataType one_double[] = {TYPE_DOUBLE};
     const DataType one_string[] = {TYPE_STRING};
     const DataType one_int[] = {TYPE_INT};
+
     const DataType string_int[] = {
         TYPE_STRING, TYPE_INT
     };
+
     const DataType substring[] = {
         TYPE_STRING, TYPE_INT, TYPE_INT
     };
@@ -409,7 +412,7 @@ SemanticResult semantic_get_function_return_type(
     }
 
     if (node->symbol.return_type == TYPE_UNKNOWN) {
-        return SEMANTIC_TYPE_ERROR;
+        return SEMANTIC_PENDING_TYPE;
     }
 
     *return_type = node->symbol.return_type;
@@ -443,7 +446,8 @@ SemanticResult semantic_check_return(
     }
 
     if (!semantic_types_compatible(
-            function_return_type, value_type)) {
+            function_return_type,
+            value_type)) {
         return SEMANTIC_TYPE_ERROR;
     }
 
@@ -659,8 +663,9 @@ SemanticResult semantic_register_parameters(
         }
 
         for (size_t j = 0; j < i; j++) {
-            if (strcmp(params[i].name,
-                       params[j].name) == 0) {
+            if (strcmp(
+                    params[i].name,
+                    params[j].name) == 0) {
                 return SEMANTIC_REDEFINITION;
             }
         }
@@ -669,6 +674,7 @@ SemanticResult semantic_register_parameters(
     /* Parametry se ukladaji jako nemodifikovatelne promenne. */
     for (size_t i = 0; i < param_count; i++) {
         Symbol symbol = {0};
+
         symbol.kind = SYMBOL_VARIABLE;
         symbol.type = params[i].type;
         symbol.is_mutable = false;
@@ -875,21 +881,27 @@ static SemanticResult semantic_ast_expression_type(
             case AST_OP_LESS:
                 relational_op = OP_LT;
                 break;
+
             case AST_OP_LESS_EQUAL:
                 relational_op = OP_LE;
                 break;
+
             case AST_OP_GREATER:
                 relational_op = OP_GT;
                 break;
+
             case AST_OP_GREATER_EQUAL:
                 relational_op = OP_GE;
                 break;
+
             case AST_OP_EQUAL:
                 relational_op = OP_EQ;
                 break;
+
             case AST_OP_NOT_EQUAL:
                 relational_op = OP_NE;
                 break;
+
             default:
                 return SEMANTIC_INTERNAL_ERROR;
             }
@@ -908,15 +920,19 @@ static SemanticResult semantic_ast_expression_type(
         case AST_OP_ADD:
             arithmetic_op = OP_ADD;
             break;
+
         case AST_OP_SUBTRACT:
             arithmetic_op = OP_SUB;
             break;
+
         case AST_OP_MULTIPLY:
             arithmetic_op = OP_MUL;
             break;
+
         case AST_OP_DIVIDE:
             arithmetic_op = OP_DIV;
             break;
+
         default:
             return SEMANTIC_INTERNAL_ERROR;
         }
@@ -1163,13 +1179,16 @@ static SemanticResult semantic_ast_check_block(
                 break;
             }
 
-            /* Obe vetve if se kontroluji v oddelenych scope. */
+            /* Overi obe vetve if a jejich vysledne typy. */
+            DataType then_type = TYPE_UNKNOWN;
+            DataType else_type = TYPE_UNKNOWN;
+
             result = semantic_ast_check_block(
                 statement->as.if_stmt.then_block,
                 block_scope,
                 function_return_type,
                 true,
-                NULL
+                block_result_type != NULL ? &then_type : NULL
             );
 
             if (result != SEMANTIC_OK) {
@@ -1181,8 +1200,22 @@ static SemanticResult semantic_ast_check_block(
                 block_scope,
                 function_return_type,
                 true,
-                NULL
+                block_result_type != NULL ? &else_type : NULL
             );
+
+            if (result != SEMANTIC_OK) {
+                break;
+            }
+
+            /* Preda informaci o vysledku vnorenych vetvi. */
+            if (block_result_type != NULL) {
+                if (then_type == TYPE_UNIT &&
+                    else_type == TYPE_UNIT) {
+                    *block_result_type = TYPE_UNIT;
+                } else {
+                    *block_result_type = TYPE_UNKNOWN;
+                }
+            }
 
             break;
         }
@@ -1317,6 +1350,50 @@ static SemanticResult semantic_ast_check_block(
     return result;
 }
 
+/* Zjisti, zda AST obsahuje explicitni prikaz return. */
+static bool semantic_ast_contains_return(const AstNode *node)
+{
+    if (node == NULL) {
+        return false;
+    }
+
+    switch (node->kind) {
+    case AST_RETURN:
+        return true;
+
+    case AST_BLOCK:
+        if (node->as.block.count > 0 &&
+            node->as.block.statements == NULL) {
+            return false;
+        }
+
+        for (size_t i = 0; i < node->as.block.count; ++i) {
+            if (semantic_ast_contains_return(
+                    node->as.block.statements[i])) {
+                return true;
+            }
+        }
+
+        return false;
+
+    case AST_IF:
+        return semantic_ast_contains_return(
+                   node->as.if_stmt.then_block
+               ) ||
+               semantic_ast_contains_return(
+                   node->as.if_stmt.else_block
+               );
+
+    case AST_WHILE:
+        return semantic_ast_contains_return(
+            node->as.while_stmt.body
+        );
+
+    default:
+        return false;
+    }
+}
+
 /* Zjisti, zda vsechny mozne cesty zarucene konci prikazem return. */
 static bool semantic_ast_guarantees_return(const AstNode *node)
 {
@@ -1375,8 +1452,12 @@ static SemanticResult semantic_ast_check_function(
 
     DataType return_type = function->as.function.return_type;
 
-    /* Odvozovani navratoveho typu zatim neni implementovano. */
-    if (!function->as.function.has_explicit_return_type) {
+    /* Funkce s explicitnim return vyzaduje navratovy typ. */
+    bool contains_return =
+        semantic_ast_contains_return(function->as.function.body);
+
+    if (contains_return &&
+        !function->as.function.has_explicit_return_type) {
         return SEMANTIC_TYPE_ERROR;
     }
 
@@ -1411,7 +1492,39 @@ static SemanticResult semantic_ast_check_function(
                 bool guarantees_return =
                     semantic_ast_guarantees_return(body);
 
-                if (!guarantees_return &&
+                /* Overi posledni if u funkce s odvozovanym typem. */
+                if (!function->as.function.has_explicit_return_type &&
+                    body->as.block.count > 0) {
+
+                    const AstNode *last =
+                        body->as.block.statements[
+                            body->as.block.count - 1
+                        ];
+
+                    if (last != NULL &&
+                        last->kind == AST_IF &&
+                        block_type != TYPE_UNIT) {
+                        result = SEMANTIC_TYPE_ERROR;
+                    }
+                }
+
+                /* Odvodi navratovy typ z posledniho prikazu bloku. */
+                if (result == SEMANTIC_OK &&
+                    !function->as.function.has_explicit_return_type) {
+
+                    result = semantic_set_function_return_type(
+                        global_scope,
+                        function->as.function.name,
+                        block_type
+                    );
+
+                    if (result == SEMANTIC_OK) {
+                        return_type = block_type;
+                    }
+                }
+
+                if (result == SEMANTIC_OK &&
+                    !guarantees_return &&
                     return_type != TYPE_UNIT &&
                     !semantic_types_compatible(
                         return_type,
@@ -1429,6 +1542,21 @@ static SemanticResult semantic_ast_check_function(
                 &body_type
             );
 
+            /* Odvodi navratovy typ z jednoducheho vyrazu. */
+            if (result == SEMANTIC_OK &&
+                !function->as.function.has_explicit_return_type) {
+
+                result = semantic_set_function_return_type(
+                    global_scope,
+                    function->as.function.name,
+                    body_type
+                );
+
+                if (result == SEMANTIC_OK) {
+                    return_type = body_type;
+                }
+            }
+
             if (result == SEMANTIC_OK &&
                 return_type != TYPE_UNIT &&
                 !semantic_types_compatible(
@@ -1442,6 +1570,182 @@ static SemanticResult semantic_ast_check_function(
 
     scope_free(function_scope);
     return result;
+}
+
+/* Zjisti, zda AST obsahuje volani zadane funkce. */
+static bool semantic_ast_calls_function(
+    const AstNode *node,
+    const char *name)
+{
+    if (node == NULL || name == NULL) {
+        return false;
+    }
+
+    switch (node->kind) {
+    case AST_CALL:
+        if (node->as.call.name != NULL &&
+            strcmp(node->as.call.name, name) == 0) {
+            return true;
+        }
+
+        for (size_t i = 0; i < node->as.call.count; ++i) {
+            if (semantic_ast_calls_function(
+                    node->as.call.arguments[i],
+                    name)) {
+                return true;
+            }
+        }
+
+        return false;
+
+    case AST_BLOCK:
+        for (size_t i = 0; i < node->as.block.count; ++i) {
+            if (semantic_ast_calls_function(
+                    node->as.block.statements[i],
+                    name)) {
+                return true;
+            }
+        }
+
+        return false;
+
+    case AST_UNARY:
+        return semantic_ast_calls_function(
+            node->as.unary.operand,
+            name
+        );
+
+    case AST_BINARY:
+        return semantic_ast_calls_function(
+                   node->as.binary.left,
+                   name
+               ) ||
+               semantic_ast_calls_function(
+                   node->as.binary.right,
+                   name
+               );
+
+    case AST_VAR_DECL:
+        return semantic_ast_calls_function(
+            node->as.var_decl.initializer,
+            name
+        );
+
+    case AST_ASSIGNMENT:
+        return semantic_ast_calls_function(
+            node->as.assignment.value,
+            name
+        );
+
+    case AST_IF:
+        return semantic_ast_calls_function(
+                   node->as.if_stmt.condition,
+                   name
+               ) ||
+               semantic_ast_calls_function(
+                   node->as.if_stmt.then_block,
+                   name
+               ) ||
+               semantic_ast_calls_function(
+                   node->as.if_stmt.else_block,
+                   name
+               );
+
+    case AST_WHILE:
+        return semantic_ast_calls_function(
+                   node->as.while_stmt.condition,
+                   name
+               ) ||
+               semantic_ast_calls_function(
+                   node->as.while_stmt.body,
+                   name
+               );
+
+    case AST_RETURN:
+        return semantic_ast_calls_function(
+            node->as.return_stmt.value,
+            name
+        );
+
+    default:
+        return false;
+    }
+}
+
+/* Zjisti, zda cesta volani vede zpet k puvodni funkci. */
+static bool semantic_ast_reaches_function(
+    const AstNode *program,
+    size_t current,
+    size_t target,
+    bool *visited)
+{
+    visited[current] = true;
+
+    const AstNode *function =
+        program->as.program.functions[current];
+
+    for (size_t i = 0; i < program->as.program.count; ++i) {
+        const AstNode *called =
+            program->as.program.functions[i];
+
+        if (!semantic_ast_calls_function(
+                function->as.function.body,
+                called->as.function.name)) {
+            continue;
+        }
+
+        if (i == target) {
+            return true;
+        }
+
+        if (!visited[i] &&
+            semantic_ast_reaches_function(
+                program,
+                i,
+                target,
+                visited)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* Overi rekurzi funkci s odvozovanym navratovym typem. */
+static SemanticResult semantic_ast_check_recursion(
+    const AstNode *program)
+{
+    size_t count = program->as.program.count;
+
+    for (size_t i = 0; i < count; ++i) {
+        const AstNode *function =
+            program->as.program.functions[i];
+
+        if (function->as.function.has_explicit_return_type) {
+            continue;
+        }
+
+        bool *visited = calloc(count, sizeof *visited);
+
+        if (visited == NULL) {
+            return SEMANTIC_INTERNAL_ERROR;
+        }
+
+        bool recursive = semantic_ast_reaches_function(
+            program,
+            i,
+            i,
+            visited
+        );
+
+        free(visited);
+
+        if (recursive) {
+            return SEMANTIC_TYPE_ERROR;
+        }
+    }
+
+    return SEMANTIC_OK;
 }
 
 /* Provede semantickou analyzu celeho programu reprezentovaneho AST. */
@@ -1463,7 +1767,7 @@ SemanticResult semantic_analyze_program(const AstNode *program)
         return SEMANTIC_INTERNAL_ERROR;
     }
 
-    /* Nejdri­ve zaregistruje vsechny dostupne funkce. */
+    /* Nejdrive zaregistruje vsechny dostupne funkce. */
     SemanticResult result =
         semantic_register_builtins(global_scope);
 
@@ -1474,24 +1778,91 @@ SemanticResult semantic_analyze_program(const AstNode *program)
         );
     }
 
-    /* Potom postupne zkontroluje jejich tela. */
+    /* Overi rekurzi pred odvozovanim navratovych typu. */
     if (result == SEMANTIC_OK) {
-        for (size_t i = 0;
-             i < program->as.program.count;
-             ++i) {
+        result = semantic_ast_check_recursion(program);
+    }
 
+    /* Odvodi navratove typy nezavisle na poradi funkci. */
+    if (result == SEMANTIC_OK) {
+        size_t remaining = 0;
+
+        for (size_t i = 0; i < program->as.program.count; ++i) {
             const AstNode *function =
                 program->as.program.functions[i];
 
-            result = semantic_ast_check_function(
-                function,
-                global_scope
-            );
-
-            if (result != SEMANTIC_OK) {
-                break;
+            if (!function->as.function.has_explicit_return_type) {
+                remaining++;
             }
         }
+
+        while (remaining > 0 && result == SEMANTIC_OK) {
+            bool progress = false;
+
+            for (size_t i = 0; i < program->as.program.count; ++i) {
+                const AstNode *function =
+                    program->as.program.functions[i];
+
+                if (function->as.function.has_explicit_return_type) {
+                    continue;
+                }
+
+                AVLNode *symbol = scope_search(
+                    global_scope,
+                    function->as.function.name
+                );
+
+                if (symbol == NULL) {
+                    result = SEMANTIC_INTERNAL_ERROR;
+                    break;
+                }
+
+                if (symbol->symbol.return_type != TYPE_UNKNOWN) {
+                    continue;
+                }
+
+                SemanticResult check = semantic_ast_check_function(
+                    function,
+                    global_scope
+                );
+
+                if (check == SEMANTIC_OK) {
+                    remaining--;
+                    progress = true;
+                } else if (check != SEMANTIC_PENDING_TYPE) {
+                    result = check;
+                    break;
+                }
+            }
+
+            if (result == SEMANTIC_OK && !progress) {
+                result = SEMANTIC_TYPE_ERROR;
+            }
+        }
+    }
+
+    /* Potom zkontroluje funkce s explicitnim typem. */
+    if (result == SEMANTIC_OK) {
+        for (size_t i = 0; i < program->as.program.count; ++i) {
+            const AstNode *function =
+                program->as.program.functions[i];
+
+            if (function->as.function.has_explicit_return_type) {
+                result = semantic_ast_check_function(
+                    function,
+                    global_scope
+                );
+
+                if (result != SEMANTIC_OK) {
+                    break;
+                }
+            }
+        }
+    }
+
+    /* Prevede interni stav na verejnou semantickou chybu. */
+    if (result == SEMANTIC_PENDING_TYPE) {
+        result = SEMANTIC_TYPE_ERROR;
     }
 
     scope_free(global_scope);
