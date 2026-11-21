@@ -3,12 +3,15 @@
 
 #include <stdbool.h>
 #include "symtable.h"
+#include "ast.h"
 
+/* Overi kompatibilitu dvou datovych typu. */
 bool semantic_types_compatible(
     DataType expected,
     DataType actual
 );
 
+/* Navratove kody semanticke analyzy. */
 typedef enum {
     SEMANTIC_OK = 0,
     SEMANTIC_UNDEFINED = 3,
@@ -20,6 +23,7 @@ typedef enum {
     SEMANTIC_INTERNAL_ERROR = 99
 } SemanticResult;
 
+/* Aritmeticke operatory. */
 typedef enum {
     OP_ADD,
     OP_SUB,
@@ -27,10 +31,12 @@ typedef enum {
     OP_DIV
 } ArithmeticOp;
 
+/* Unarni operatory. */
 typedef enum {
     OP_UNARY_MINUS
 } UnaryOp;
 
+/* Relacni operatory. */
 typedef enum {
     OP_LT,
     OP_LE,
@@ -40,6 +46,7 @@ typedef enum {
     OP_NE
 } RelationalOp;
 
+/* Druhy posledniho prikazu bloku. */
 typedef enum {
     BLOCK_LAST_EXPRESSION,
     BLOCK_LAST_FUNCTION_CALL,
@@ -48,6 +55,7 @@ typedef enum {
     BLOCK_LAST_WHILE
 } BlockLastStatement;
 
+/* Zkontroluje relacni operaci a urci typ vysledku. */
 SemanticResult semantic_check_relational(
     RelationalOp op,
     DataType left,
@@ -55,6 +63,7 @@ SemanticResult semantic_check_relational(
     DataType *result_type
 );
 
+/* Zkontroluje aritmetickou operaci a urci typ vysledku. */
 SemanticResult semantic_check_arithmetic(
     ArithmeticOp op,
     DataType left,
@@ -62,12 +71,14 @@ SemanticResult semantic_check_arithmetic(
     DataType *result_type
 );
 
+/* Overi prirazeni hodnoty do existujici promenne. */
 SemanticResult semantic_check_assignment(
     Scope *scope,
     const char *name,
     DataType value_type
 );
 
+/* Zkontroluje deklaraci promenne a ulozi ji do scope. */
 SemanticResult semantic_declare_variable(
     Scope *scope,
     const char *name,
@@ -76,6 +87,7 @@ SemanticResult semantic_declare_variable(
     bool is_mutable
 );
 
+/* Overi existenci funkce, pocet a typy argumentu. */
 SemanticResult semantic_check_function_call(
     Scope *scope,
     const char *name,
@@ -83,6 +95,7 @@ SemanticResult semantic_check_function_call(
     size_t argument_count
 );
 
+/* Zaregistruje funkci do globalni tabulky symbolu. */
 SemanticResult semantic_declare_function(
     Scope *global_scope,
     const char *name,
@@ -92,57 +105,74 @@ SemanticResult semantic_declare_function(
     bool is_main
 );
 
-SemanticResult semantic_check_main(const Scope *global_scope);
+/* Overi existenci prave jedne vstupni funkce @main. */
+SemanticResult semantic_check_main(
+    const Scope *global_scope
+);
 
+/* Zaregistruje vestavene funkce IFJ26. */
 SemanticResult semantic_register_builtins(
     Scope *global_scope
 );
 
+/* Ziska navratovy typ funkce z tabulky symbolu. */
 SemanticResult semantic_get_function_return_type(
     Scope *scope,
     const char *name,
     DataType *return_type
 );
 
+/* Zkontroluje typ hodnoty vracene prikazem return. */
 SemanticResult semantic_check_return(
     DataType function_return_type,
     DataType value_type,
     bool has_value
 );
 
+/* Ulozi odvozeny navratovy typ funkce. */
 SemanticResult semantic_set_function_return_type(
     Scope *scope,
     const char *name,
     DataType inferred_type
 );
 
+/* Overi povinnost explicitniho navratoveho typu funkce. */
 SemanticResult semantic_check_function_return_requirement(
     bool has_explicit_return_type,
     bool contains_return,
     bool is_recursive
 );
 
+/* Zkontroluje unarni minus a urci typ vysledku. */
 SemanticResult semantic_check_unary(
     UnaryOp op,
     DataType operand_type,
     DataType *result_type
 );
 
+/* Overi platnost relacni podminky. */
 SemanticResult semantic_check_condition(
     DataType condition_type,
     bool is_relational_expression
 );
 
+/* Zaregistruje parametry funkce do jejiho scope. */
 SemanticResult semantic_register_parameters(
     Scope *function_scope,
     const FunctionParam *params,
     size_t param_count
 );
 
+/* Urci vysledny typ bloku podle posledniho prikazu. */
 SemanticResult semantic_get_block_result_type(
     BlockLastStatement last_statement,
     DataType statement_type,
     DataType *result_type
+);
+
+/* Provede semantickou analyzu AST bez prevzeti jeho vlastnictvi. */
+SemanticResult semantic_analyze_program(
+    const AstNode *program
 );
 
 #endif

@@ -1,10 +1,10 @@
-
 #include "symtable.h"
 #include <stdlib.h>
 #include <string.h>
 
-// Vytvoreni kopie retezce
-static char *copy_string(const char *src) {
+/* Vytvori samostatnou kopii retezce. */
+static char *copy_string(const char *src)
+{
     if (src == NULL) {
         return NULL;
     }
@@ -20,8 +20,9 @@ static char *copy_string(const char *src) {
     return copy;
 }
 
-// Uvolneni celeho AVL stromu
-void avl_free(AVLNode *root) {
+/* Uvolni cely AVL strom vcetne ulozenych symbolu. */
+void avl_free(AVLNode *root)
+{
     if (root == NULL) {
         return;
     }
@@ -30,7 +31,8 @@ void avl_free(AVLNode *root) {
     avl_free(root->right);
 
     for (size_t i = 0;
-         i < root->symbol.param_count; i++) {
+         i < root->symbol.param_count;
+         i++) {
         free(root->symbol.params[i].name);
     }
 
@@ -39,9 +41,11 @@ void avl_free(AVLNode *root) {
     free(root);
 }
 
-// Vytvoreni noveho uzlu se symbolem
-AVLNode *avl_create_node(const char *key,
-                         const Symbol *symbol) {
+/* Vytvori novy uzel AVL stromu a zkopiruje jeho symbol. */
+AVLNode *avl_create_node(
+    const char *key,
+    const Symbol *symbol)
+{
     if (key == NULL || symbol == NULL) {
         return NULL;
     }
@@ -75,9 +79,9 @@ AVLNode *avl_create_node(const char *key,
     node->symbol.return_type = symbol->return_type;
     node->symbol.is_main = symbol->is_main;
     node->symbol.has_explicit_return_type =
-    symbol->has_explicit_return_type;
+        symbol->has_explicit_return_type;
 
-    // Kopirovani parametru funkce
+    /* Parametry funkce se kopiruji do vlastni pameti uzlu. */
     if (symbol->param_count > 0) {
         node->symbol.params = calloc(
             symbol->param_count,
@@ -89,10 +93,10 @@ AVLNode *avl_create_node(const char *key,
             return NULL;
         }
 
-        // Pocet nastavujeme postupne,
-        // aby slo bezpečne uklidit i pri chybe.
+        /* Pocet se zvysuje postupne kvuli bezpecnemu uvolneni. */
         for (size_t i = 0;
-             i < symbol->param_count; i++) {
+             i < symbol->param_count;
+             i++) {
 
             if (symbol->params[i].name == NULL) {
                 avl_free(node);
@@ -118,8 +122,9 @@ AVLNode *avl_create_node(const char *key,
     return node;
 }
 
-// Vyhledani symbolu podle nazvu
-AVLNode *avl_search(AVLNode *root, const char *key) {
+/* Vyhleda symbol podle klice v AVL stromu. */
+AVLNode *avl_search(AVLNode *root, const char *key)
+{
     if (key == NULL) {
         return NULL;
     }
@@ -141,13 +146,15 @@ AVLNode *avl_search(AVLNode *root, const char *key) {
     return NULL;
 }
 
-// Vyska uzlu
-static int avl_height(const AVLNode *node) {
+/* Vrati vysku uzlu nebo nulu pro prazdny podstrom. */
+static int avl_height(const AVLNode *node)
+{
     return node == NULL ? 0 : node->height;
 }
 
-// Faktor vyvazeni
-static int avl_balance(const AVLNode *node) {
+/* Vypocita faktor vyvazeni uzlu AVL stromu. */
+static int avl_balance(const AVLNode *node)
+{
     if (node == NULL) {
         return 0;
     }
@@ -156,13 +163,15 @@ static int avl_balance(const AVLNode *node) {
          - avl_height(node->right);
 }
 
-// Maximum dvou cisel
-static int max_int(int a, int b) {
+/* Vrati vetsi ze dvou celych cisel. */
+static int max_int(int a, int b)
+{
     return a > b ? a : b;
 }
 
-// Aktualizace vysky
-static void avl_update_height(AVLNode *node) {
+/* Aktualizuje vysku uzlu podle jeho potomku. */
+static void avl_update_height(AVLNode *node)
+{
     if (node == NULL) {
         return;
     }
@@ -173,8 +182,9 @@ static void avl_update_height(AVLNode *node) {
     );
 }
 
-// Prava rotace
-static AVLNode *avl_rotate_right(AVLNode *y) {
+/* Provede pravou rotaci AVL stromu. */
+static AVLNode *avl_rotate_right(AVLNode *y)
+{
     AVLNode *x = y->left;
     AVLNode *temp = x->right;
 
@@ -187,8 +197,9 @@ static AVLNode *avl_rotate_right(AVLNode *y) {
     return x;
 }
 
-// Leva rotace
-static AVLNode *avl_rotate_left(AVLNode *x) {
+/* Provede levou rotaci AVL stromu. */
+static AVLNode *avl_rotate_left(AVLNode *x)
+{
     AVLNode *y = x->right;
     AVLNode *temp = y->left;
 
@@ -201,11 +212,11 @@ static AVLNode *avl_rotate_left(AVLNode *x) {
     return y;
 }
 
-// Vlozeni predem alokovaneho uzlu
+/* Vlozi pripraveny uzel a podle potreby vyvazi AVL strom. */
 static AVLNode *avl_insert_node(
     AVLNode *root,
-    AVLNode *new_node
-) {
+    AVLNode *new_node)
+{
     if (root == NULL) {
         return new_node;
     }
@@ -214,14 +225,16 @@ static AVLNode *avl_insert_node(
 
     if (cmp < 0) {
         root->left = avl_insert_node(
-            root->left, new_node
+            root->left,
+            new_node
         );
     } else if (cmp > 0) {
         root->right = avl_insert_node(
-            root->right, new_node
+            root->right,
+            new_node
         );
     } else {
-        // Duplicity kontroluje symtable_insert
+        /* Duplicity se kontroluji pred samotnym vlozenim. */
         return root;
     }
 
@@ -229,7 +242,7 @@ static AVLNode *avl_insert_node(
 
     int balance = avl_balance(root);
 
-    // LL a LR
+    /* Pripady LL a LR. */
     if (balance > 1) {
         if (avl_balance(root->left) < 0) {
             root->left =
@@ -239,7 +252,7 @@ static AVLNode *avl_insert_node(
         return avl_rotate_right(root);
     }
 
-    // RR a RL
+    /* Pripady RR a RL. */
     if (balance < -1) {
         if (avl_balance(root->right) > 0) {
             root->right =
@@ -252,12 +265,12 @@ static AVLNode *avl_insert_node(
     return root;
 }
 
-// Bezpecne vlozeni symbolu
+/* Bezpecne vlozi symbol do AVL stromu a overi duplicity. */
 SymtableResult symtable_insert(
     AVLNode **root,
     const char *key,
-    const Symbol *symbol
-) {
+    const Symbol *symbol)
+{
     if (root == NULL || key == NULL ||
         symbol == NULL) {
         return SYMTABLE_ERROR;
@@ -279,8 +292,9 @@ SymtableResult symtable_insert(
     return SYMTABLE_OK;
 }
 
-// Vytvoreni rozsahu platnosti
-Scope *scope_create(Scope *parent) {
+/* Vytvori novy scope s odkazem na nadrazeny scope. */
+Scope *scope_create(Scope *parent)
+{
     Scope *scope = malloc(sizeof(Scope));
 
     if (scope == NULL) {
@@ -293,8 +307,9 @@ Scope *scope_create(Scope *parent) {
     return scope;
 }
 
-// Vyhledani v aktualnim a nadrazenych scope
-AVLNode *scope_search(Scope *scope, const char *key) {
+/* Vyhleda symbol v aktualnim a nadrazenych scope. */
+AVLNode *scope_search(Scope *scope, const char *key)
+{
     if (key == NULL) {
         return NULL;
     }
@@ -313,23 +328,26 @@ AVLNode *scope_search(Scope *scope, const char *key) {
     return NULL;
 }
 
-// Vlozeni do aktualniho scope
+/* Vlozi symbol pouze do aktualniho scope. */
 SymtableResult scope_insert(
     Scope *scope,
     const char *key,
-    const Symbol *symbol
-) {
+    const Symbol *symbol)
+{
     if (scope == NULL) {
         return SYMTABLE_ERROR;
     }
 
     return symtable_insert(
-        &scope->symbols, key, symbol
+        &scope->symbols,
+        key,
+        symbol
     );
 }
 
-// Uvolneni jednoho scope
-void scope_free(Scope *scope) {
+/* Uvolni scope a vsechny jeho lokalni symboly. */
+void scope_free(Scope *scope)
+{
     if (scope == NULL) {
         return;
     }

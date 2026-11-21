@@ -33,8 +33,8 @@ test: $(TEST_BINS)
 build/tests:
 	mkdir -p build/tests
 
-build/tests/%: tests/%.c symtable.c semantic.c symtable.h semantic.h | build/tests
-	$(CC) $(CFLAGS) symtable.c semantic.c $< -o $@ $(LDFLAGS)
+build/tests/%: tests/%.c symtable.c semantic.c ast.c symtable.h semantic.h ast.h | build/tests
+	$(CC) $(CFLAGS) symtable.c semantic.c ast.c $< -o $@ $(LDFLAGS)
 
 clean clean-tests:
 	rm -rf build/tests
