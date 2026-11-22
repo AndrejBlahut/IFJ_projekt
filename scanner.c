@@ -200,7 +200,6 @@ static int handle_indentation(Scanner *scanner, Token *token, bool *token_produc
 //Hlavní smyčka
 int get_next_token(Scanner *scanner, Token *token) {
     token_init(token);
-    token->line = scanner->line;
 
     if (scanner->pending_dedents > 0) {
         scanner->pending_dedents--;
@@ -215,6 +214,8 @@ int get_next_token(Scanner *scanner, Token *token) {
             return res;
         }
     }
+    
+    token->line = scanner->line;
 
     ScannerState state = STATE_START;
     StringBuffer buf;
