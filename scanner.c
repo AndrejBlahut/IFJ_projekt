@@ -32,7 +32,9 @@ typedef enum {
     STATE_STRING_ESCAPE,
     STATE_MULTILINE_STR,
     STATE_ML_QUOTE_1,
-    STATE_ML_QUOTE_2
+    STATE_ML_QUOTE_2,
+    STATE_BLOCK_COMMENT,
+    STATE_AFTER_ML_COMMENT
 } ScannerState;
 
 typedef struct {
@@ -252,6 +254,8 @@ int get_next_token(Scanner *scanner, Token *token) {
     token->line = scanner->line;
 
     ScannerState state = STATE_START;
+    int comment_depth = 0;
+    bool comment_has_newline = false;
     StringBuffer buf;
     if (buf_init(&buf) != SCANNER_OK) {
         return INTERNAL_ERROR;
@@ -463,6 +467,10 @@ int get_next_token(Scanner *scanner, Token *token) {
             case STATE_SLASH:
                 if (c == '/') {
                     state = STATE_LINE_COMMENT;
+                } else if (c == '*') {
+                    comment_depth = 1;
+                    comment_has_newline = false;
+                    state = STATE_BLOCK_COMMENT;
                 } else {
                     if (c != EOF) {
                         ungetc(c, scanner->source);
@@ -473,6 +481,66 @@ int get_next_token(Scanner *scanner, Token *token) {
                 }
                 break;
 
+                        case STATE_BLOCK_COMMENT:
+                if (c == EOF) {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                } else if (c == '\n') {
+                    scanner->line++;
+                    comment_has_newline = true;
+                } else if (c == '/') {
+                    int next = fgetc(scanner->source);
+                    if (next == '*') {
+                        comment_depth++;
+                    } else if (next != EOF) {
+                        ungetc(next, scanner->source);
+                    }
+                } else if (c == '*') {
+                    int next = fgetc(scanner->source);
+                    if (next == '/') {
+                        comment_depth--;
+                        if (comment_depth == 0) {
+                            if (comment_has_newline) {
+                                state = STATE_AFTER_ML_COMMENT;
+                            } else {
+                                state = STATE_START;
+                            }
+                        }
+                    } else if (next != EOF) {
+                        ungetc(next, scanner->source);
+                    }
+                }
+                break;
+
+            case STATE_AFTER_ML_COMMENT:
+                if (c == ' ' || c == '\t' || c == '\r') {
+                    continue;
+                } else if (c == '/') {
+                    int next = fgetc(scanner->source);
+                    if (next == '/') {
+                        state = STATE_LINE_COMMENT;
+                    } else {
+                        buf_free(&buf);
+                        return LEX_ERROR;
+                    }
+                } else if (c == '\n' || c == EOF) {
+                    if (c == '\n') {
+                        scanner->line++;
+                        scanner->at_line_start = true;
+                    }
+                    buf_free(&buf);
+                    if (scanner->paren_depth == 0) {
+                        token->type = TOKEN_EOL;
+                        return SCANNER_OK;
+                    }
+                    state = STATE_START;
+                } else {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                }
+                break;
+
+            
             case STATE_LINE_COMMENT:
                 if (c == '\n' || c == EOF) {
                     if (c == '\n') {
@@ -720,7 +788,7 @@ int get_next_token(Scanner *scanner, Token *token) {
                 }
                 if (c != EOF) ungetc(c, scanner->source);
                 return finish_number(&buf, token, true);
-                
+
             case STATE_QUOTE_1:
                 if (c == '"') {
                     state = STATE_QUOTE_2;
