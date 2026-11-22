@@ -204,6 +204,7 @@ int get_next_token(Scanner *scanner, Token *token) {
     if (scanner->pending_dedents > 0) {
         scanner->pending_dedents--;
         token->type = TOKEN_DEDENT;
+        token->line = scanner->line;
         return SCANNER_OK;
     }
 
@@ -214,7 +215,7 @@ int get_next_token(Scanner *scanner, Token *token) {
             return res;
         }
     }
-    
+
     token->line = scanner->line;
 
     ScannerState state = STATE_START;
