@@ -13,7 +13,19 @@ typedef enum {
     STATE_GT,
     STATE_SLASH,
     STATE_LINE_COMMENT,
-    STATE_AT
+    STATE_AT,
+    STATE_ZERO,
+    STATE_INT,
+    STATE_INT_UNDERSCORE,
+    STATE_DOT,
+    STATE_DOUBLE_DOT,
+    STATE_DOUBLE_FRAC,
+    STATE_FRAC_UNDERSCORE,
+    STATE_EXP,
+    STATE_EXP_SIGN,
+    STATE_EXP_NUM,
+    STATE_EXP_UNDERSCORE,
+    STATE_DOUBLE_SUFFIX,
 } ScannerState;
 
 typedef struct {
@@ -75,7 +87,21 @@ static TokenType check_keyword(const char *str) {
     return TOKEN_ID;
 }
 
-
+static int finish_number(StringBuffer *buf, Token *token, bool is_double) {
+    char *endptr = NULL;
+    if (is_double) {
+        token->type = TOKEN_DOUBLE_LIT;
+        token->value.double_val = strtod(buf->data, &endptr);
+    } else {
+        token->type = TOKEN_INT_LIT;
+        token->value.int_val = strtoll(buf->data, &endptr, 10);
+    }
+    buf_free(buf);
+    if (endptr == NULL || *endptr != '\0') {
+        return LEX_ERROR;
+    }
+    return SCANNER_OK;
+}
 
 // Inicializuje scanner
 int scanner_init(Scanner *scanner, FILE *source) {
@@ -272,6 +298,24 @@ int get_next_token(Scanner *scanner, Token *token) {
                     break;
                 }
 
+                                if (c == '0') {
+                    if (buf_append(&buf, '0') != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_ZERO;
+                    break;
+                }
+
+                if (c >= '1' && c <= '9') {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_INT;
+                    break;
+                }
+
                 switch (c) {
                     case '(':
                         scanner->paren_depth++;
@@ -327,6 +371,10 @@ int get_next_token(Scanner *scanner, Token *token) {
                     case '@':
                         state = STATE_AT;
                         break;
+                    case '.':
+                        state = STATE_DOT;
+                        break;
+
                     default:
                         buf_free(&buf);
                         return LEX_ERROR;
@@ -453,6 +501,216 @@ int get_next_token(Scanner *scanner, Token *token) {
                 }
                 buf_free(&buf);
                 return LEX_ERROR;
+                            case STATE_ZERO:
+                if (c == '.') {
+                    if (buf_append(&buf, '.') != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_DOUBLE_DOT;
+                } else if (c == 'e' || c == 'E') {
+                    if (buf_append(&buf, 'e') != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_EXP;
+                } else if (c == 'd' || c == 'D') {
+                    state = STATE_DOUBLE_SUFFIX;
+                } else if (isdigit(c) || c == '_' || isalpha(c)) {
+                    // Nenulový literál nesmí začínat nulou (např. 01, 0_1, 0f)
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                } else {
+                    if (c != EOF) ungetc(c, scanner->source);
+                    return finish_number(&buf, token, false);
+                }
+                break;
+
+            case STATE_INT:
+                if (isdigit(c)) {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                } else if (c == '_') {
+                    state = STATE_INT_UNDERSCORE;
+                } else if (c == '.') {
+                    if (buf_append(&buf, '.') != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_DOUBLE_DOT;
+                } else if (c == 'e' || c == 'E') {
+                    if (buf_append(&buf, 'e') != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_EXP;
+                } else if (c == 'd' || c == 'D') {
+                    state = STATE_DOUBLE_SUFFIX;
+                } else if (isalpha(c)) {
+                    // Nepovolená přípona (např. 123L, 123f) nebo identifikátor nalepený na číslo
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                } else {
+                    if (c != EOF) ungetc(c, scanner->source);
+                    return finish_number(&buf, token, false);
+                }
+                break;
+
+            case STATE_INT_UNDERSCORE:
+                if (isdigit(c)) {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_INT;
+                } else {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                }
+                break;
+
+            case STATE_DOT:
+                if (c == '*') {
+                    buf_free(&buf);
+                    token->type = TOKEN_DOT_STAR;
+                    return SCANNER_OK;
+                } else if (isdigit(c)) {
+                    if (buf_append(&buf, '.') != SCANNER_OK || buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_DOUBLE_FRAC;
+                } else {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                }
+                break;
+
+            case STATE_DOUBLE_DOT:
+                if (isdigit(c)) {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_DOUBLE_FRAC;
+                } else {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                }
+                break;
+
+            case STATE_DOUBLE_FRAC:
+                if (isdigit(c)) {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                } else if (c == '_') {
+                    state = STATE_FRAC_UNDERSCORE;
+                } else if (c == 'e' || c == 'E') {
+                    if (buf_append(&buf, 'e') != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_EXP;
+                } else if (c == 'd' || c == 'D') {
+                    state = STATE_DOUBLE_SUFFIX;
+                } else if (isalpha(c) || c == '.') {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                } else {
+                    if (c != EOF) ungetc(c, scanner->source);
+                    return finish_number(&buf, token, true);
+                }
+                break;
+
+            case STATE_FRAC_UNDERSCORE:
+                if (isdigit(c)) {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_DOUBLE_FRAC;
+                } else {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                }
+                break;
+
+            case STATE_EXP:
+                if (c == '+' || c == '-') {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_EXP_SIGN;
+                } else if (isdigit(c)) {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_EXP_NUM;
+                } else {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                }
+                break;
+
+            case STATE_EXP_SIGN:
+                if (isdigit(c)) {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_EXP_NUM;
+                } else {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                }
+                break;
+
+            case STATE_EXP_NUM:
+                if (isdigit(c)) {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                } else if (c == '_') {
+                    state = STATE_EXP_UNDERSCORE;
+                } else if (c == 'd' || c == 'D') {
+                    state = STATE_DOUBLE_SUFFIX;
+                } else if (isalpha(c) || c == '.') {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                } else {
+                    if (c != EOF) ungetc(c, scanner->source);
+                    return finish_number(&buf, token, true);
+                }
+                break;
+
+            case STATE_EXP_UNDERSCORE:
+                if (isdigit(c)) {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_EXP_NUM;
+                } else {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                }
+                break;
+
+            case STATE_DOUBLE_SUFFIX:
+                if (isalnum(c) || c == '_' || c == '.') {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                }
+                if (c != EOF) ungetc(c, scanner->source);
+                return finish_number(&buf, token, true);
+
         }
     }
 }
