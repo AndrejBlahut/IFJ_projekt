@@ -26,6 +26,13 @@ typedef enum {
     STATE_EXP_NUM,
     STATE_EXP_UNDERSCORE,
     STATE_DOUBLE_SUFFIX,
+    STATE_QUOTE_1,
+    STATE_QUOTE_2,
+    STATE_STRING,
+    STATE_STRING_ESCAPE,
+    STATE_MULTILINE_STR,
+    STATE_ML_QUOTE_1,
+    STATE_ML_QUOTE_2
 } ScannerState;
 
 typedef struct {
@@ -374,6 +381,9 @@ int get_next_token(Scanner *scanner, Token *token) {
                     case '.':
                         state = STATE_DOT;
                         break;
+                    case '"':
+                        state = STATE_QUOTE_1;
+                        break;
 
                     default:
                         buf_free(&buf);
@@ -710,6 +720,128 @@ int get_next_token(Scanner *scanner, Token *token) {
                 }
                 if (c != EOF) ungetc(c, scanner->source);
                 return finish_number(&buf, token, true);
+                
+            case STATE_QUOTE_1:
+                if (c == '"') {
+                    state = STATE_QUOTE_2;
+                } else if (c == '\n' || c == EOF) {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                } else if (c == '\\') {
+                    state = STATE_STRING_ESCAPE;
+                } else {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_STRING;
+                }
+                break;
+
+            case STATE_QUOTE_2:
+                if (c == '"') {
+                    // Třetí uvozovka -> začíná víceřádkový řetězec """
+                    state = STATE_MULTILINE_STR;
+                } else {
+                    // Byl to jen prázdný jednořádkový řetězec ""
+                    if (c != EOF) ungetc(c, scanner->source);
+                    token->type = TOKEN_STRING_LIT;
+                    token->value.str_val = buf.data;
+                    return SCANNER_OK;
+                }
+                break;
+
+            case STATE_STRING:
+                if (c == '"') {
+                    token->type = TOKEN_STRING_LIT;
+                    token->value.str_val = buf.data;
+                    return SCANNER_OK;
+                } else if (c == '\\') {
+                    state = STATE_STRING_ESCAPE;
+                } else if (c == '\n' || c == EOF) {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                } else {
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                }
+                break;
+
+            case STATE_STRING_ESCAPE: {
+                char escaped;
+                switch (c) {
+                    case '\\': escaped = '\\'; break;
+                    case '"':  escaped = '"';  break;
+                    case 'n':  escaped = '\n'; break;
+                    case 'r':  escaped = '\r'; break;
+                    case 't':  escaped = '\t'; break;
+                    default:
+                        buf_free(&buf);
+                        return LEX_ERROR;
+                }
+                if (buf_append(&buf, escaped) != SCANNER_OK) {
+                    buf_free(&buf);
+                    return INTERNAL_ERROR;
+                }
+                state = STATE_STRING;
+                break;
+            }
+
+            case STATE_MULTILINE_STR:
+                if (c == EOF) {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                } else if (c == '"') {
+                    state = STATE_ML_QUOTE_1;
+                } else {
+                    if (c == '\n') {
+                        scanner->line++;
+                    }
+                    if (buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                }
+                break;
+
+            case STATE_ML_QUOTE_1:
+                if (c == EOF) {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                } else if (c == '"') {
+                    state = STATE_ML_QUOTE_2;
+                } else {
+                    if (c == '\n') scanner->line++;
+                    if (buf_append(&buf, '"') != SCANNER_OK || buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_MULTILINE_STR;
+                }
+                break;
+
+            case STATE_ML_QUOTE_2:
+                if (c == EOF) {
+                    buf_free(&buf);
+                    return LEX_ERROR;
+                } else if (c == '"') {
+                    // Konec víceřádkového řetězce """
+                    token->type = TOKEN_STRING_LIT;
+                    token->value.str_val = buf.data;
+                    return SCANNER_OK;
+                } else {
+                    if (c == '\n') scanner->line++;
+                    if (buf_append(&buf, '"') != SCANNER_OK || buf_append(&buf, '"') != SCANNER_OK ||
+                        buf_append(&buf, (char)c) != SCANNER_OK) {
+                        buf_free(&buf);
+                        return INTERNAL_ERROR;
+                    }
+                    state = STATE_MULTILINE_STR;
+                }
+                break;
+
 
         }
     }
