@@ -33,6 +33,9 @@ test: $(TEST_BINS)
 build/tests:
 	mkdir -p build/tests
 
+build/tests/test_generator: tests/test_generator.c generator.c generator.h | build/tests
+	$(CC) $(CFLAGS) generator.c $< -o $@ $(LDFLAGS)
+
 build/tests/%: tests/%.c symtable.c semantic.c ast.c symtable.h semantic.h ast.h | build/tests
 	$(CC) $(CFLAGS) symtable.c semantic.c ast.c $< -o $@ $(LDFLAGS)
 
