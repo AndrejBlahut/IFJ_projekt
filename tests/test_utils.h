@@ -55,10 +55,14 @@ static inline void assert_sequence(const char *name, const char *code, const Tok
     scanner_init(&scanner, tmp);
 
     Token tok;
+    token_init(&tok);
     bool ok = true;
-    for (int i = 0; i < count; i++) {
-        int status = get_next_token(&scanner, &tok);
-        if (status != SCANNER_OK || tok.type != expected[i]) {
+    int i = 0;
+    int last_status = SCANNER_OK;
+
+    for (i = 0; i < count; i++) {
+        last_status = get_next_token(&scanner, &tok);
+        if (last_status != SCANNER_OK || tok.type != expected[i]) {
             ok = false;
             token_free(&tok);
             break;
@@ -73,10 +77,12 @@ static inline void assert_sequence(const char *name, const char *code, const Tok
         printf("[OK]    %s\n", name);
         tests_passed++;
     } else {
-        printf("[CHYBA] %s (nesouhlasi sekvence tokenu)\n", name);
+        printf("[CHYBA] %s (pozice %d: status=%d, ocekavan %s, vracen %s)\n",
+               name, i, last_status, token_type_to_str(expected[i]), token_type_to_str(tok.type));
         tests_failed++;
     }
 }
+
 
 // Ověří jeden token typu Int včetně jeho číselné hodnoty
 static inline void assert_int_val(const char *name, const char *code, long long expected_val) {
