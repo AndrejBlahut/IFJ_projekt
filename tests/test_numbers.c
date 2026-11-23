@@ -14,4 +14,5 @@ void run_number_tests(void) {
     assert_status("Chyba: neuplne desetinne cislo (1.)", "1.\n", LEX_ERROR);
     assert_status("Chyba: nepovolena pripona (3.14f)", "3.14f\n", LEX_ERROR);
     assert_status("Chyba: neuplny exponent (1e+)", "1e+\n", LEX_ERROR);
+    assert_status("Chyba: preteceni Int", "999999999999999999999999999\n", LEX_ERROR);
 }
