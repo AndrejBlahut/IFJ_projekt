@@ -1,8 +1,8 @@
-
 #include "scanner.h"
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
 
 typedef enum {
     STATE_START,
@@ -98,6 +98,8 @@ static TokenType check_keyword(const char *str) {
 
 static int finish_number(StringBuffer *buf, Token *token, bool is_double) {
     char *endptr = NULL;
+    errno = 0;
+
     if (is_double) {
         token->type = TOKEN_DOUBLE_LIT;
         token->value.double_val = strtod(buf->data, &endptr);
@@ -105,12 +107,16 @@ static int finish_number(StringBuffer *buf, Token *token, bool is_double) {
         token->type = TOKEN_INT_LIT;
         token->value.int_val = strtoll(buf->data, &endptr, 10);
     }
+
+    bool valid = (endptr != NULL && *endptr == '\0' && errno != ERANGE);
     buf_free(buf);
-    if (endptr == NULL || *endptr != '\0') {
+
+    if (!valid) {
         return LEX_ERROR;
     }
     return SCANNER_OK;
 }
+
 
 // Inicializuje scanner
 int scanner_init(Scanner *scanner, FILE *source) {
