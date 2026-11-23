@@ -192,12 +192,20 @@ static int handle_indentation(Scanner *scanner, Token *token, bool *token_produc
         return SCANNER_OK;
     }
 
-    if (scanner->paren_depth > 0) {
-        if (spaces <= scanner->indent_stack[scanner->indent_top]) {
-            return LEX_ERROR;
-        }
-        return SCANNER_OK;
-    }
+     if (scanner->paren_depth > 0) {
+      int next_char = fgetc(scanner->source);
+      if (next_char != EOF) ungetc(next_char, scanner->source);
+
+      if (next_char == ')') {
+          if (spaces < scanner->indent_stack[scanner->indent_top]) {
+              return LEX_ERROR;
+          }
+      } else if (spaces <= scanner->indent_stack[scanner->indent_top]) {
+          return LEX_ERROR;
+      }
+      return SCANNER_OK;
+  }
+
 
     int current_indent = scanner->indent_stack[scanner->indent_top];
 
