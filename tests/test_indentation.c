@@ -1,0 +1,24 @@
+#include "test_utils.h"
+
+void run_indentation_tests(void) {
+    printf("\n--- Testy odsazeni a komentaru ---\n");
+
+    TokenType seq_indent[] = {
+        KW_IF, TOKEN_ID, KW_THEN, TOKEN_EOL,
+        TOKEN_INDENT, TOKEN_ID, TOKEN_EOL,
+        TOKEN_DEDENT, TOKEN_EOF
+    };
+    assert_sequence("Zakladni INDENT a DEDENT", "if x then\n    y\n", seq_indent, 9);
+
+    TokenType seq_parens[] = {
+        TOKEN_ID, TOKEN_LPAREN, TOKEN_ID, TOKEN_COMMA, TOKEN_ID, TOKEN_RPAREN, TOKEN_EOL, TOKEN_EOF
+    };
+    assert_sequence("Kulate zavorky pres vice radku (ignoruje EOL)",
+                    "foo(\n    a,\n    b\n)\n", seq_parens, 8);
+
+    // Chybové zápisy
+    assert_status("Chyba: tabulator na zacatku radku", "def f(): Unit =\n\tval x = 1\n", LEX_ERROR);
+    assert_status("Chyba: nekonzistentni dedent", "if x then\n    y\n  z\n", LEX_ERROR);
+    assert_status("Chyba: token po viceradkovem komentari", "/* r1\nr2 */ val x = 1\n", LEX_ERROR);
+    assert_status("Chyba: neukonceny vnoreny komentar", "/* a /* b */\n", LEX_ERROR);
+}
