@@ -1,3 +1,10 @@
+/*
+ * Ověřuje správnou registraci parametrů funkcí do lokálního rozsahu platnosti.
+ * Testuje jejich dostupnost, datové typy a neměnnost.
+ * Kontroluje odmítnutí duplicitních názvů, neplatných typů
+ * a chybných vstupních údajů při registraci parametrů.
+ * Ověřuje také, že při chybě nedojde k částečné registraci parametrů.
+ */
 #include "semantic.h"
 #include <assert.h>
 #include <stdio.h>
@@ -15,12 +22,12 @@ int main(void)
         {"b", TYPE_DOUBLE}
     };
 
-    // 1. Spravna registrace parametru.
+    /* 1. Ověří správnou registraci parametrů funkce. */
     assert(semantic_register_parameters(
         function_scope, params, 2
     ) == SEMANTIC_OK);
 
-    // 2. Parametry jsou dostupne v tele funkce.
+    /* 2. Ověří dostupnost parametrů a jejich datové typy v těle funkce. */
     AVLNode *a = scope_search(function_scope, "a");
     AVLNode *b = scope_search(function_scope, "b");
 
@@ -33,11 +40,11 @@ int main(void)
     assert(a->symbol.type == TYPE_INT);
     assert(b->symbol.type == TYPE_DOUBLE);
 
-    // 3. Parametry jsou nemodifikovatelne.
+    /* 3. Ověří, že parametry funkce jsou neměnné. */
     assert(!a->symbol.is_mutable);
     assert(!b->symbol.is_mutable);
 
-    // 4. Prirazeni do parametru je chyba 7.
+    /* 4. Ověří odmítnutí přiřazení do neměnných parametrů. */
     assert(semantic_check_assignment(
         function_scope, "a", TYPE_INT
     ) == SEMANTIC_IMMUTABLE);
@@ -46,16 +53,16 @@ int main(void)
         function_scope, "b", TYPE_DOUBLE
     ) == SEMANTIC_IMMUTABLE);
 
-    // 5. Opakovane vlozeni do stejneho scope.
+    /* 5. Ověří odmítnutí opakované registrace ve stejném rozsahu. */
     assert(semantic_register_parameters(
         function_scope, params, 2
     ) == SEMANTIC_REDEFINITION);
 
-    // 6. Parametry nejsou v globalnim scope.
+    /* 6. Ověří, že parametry nejsou dostupné v globálním rozsahu. */
     assert(scope_search(global, "a") == NULL);
     assert(scope_search(global, "b") == NULL);
 
-    // 7. Duplicitni nazvy pri prvni registraci.
+    /* 7. Ověří odmítnutí duplicitních názvů při první registraci. */
     Scope *invalid_scope = scope_create(global);
     assert(invalid_scope != NULL);
 
@@ -68,12 +75,12 @@ int main(void)
         invalid_scope, duplicate_params, 2
     ) == SEMANTIC_REDEFINITION);
 
-    // Pri chybe se nesmi vlozit ani prvni parametr.
+    /* Při chybě nesmí být vložen ani první parametr. */
     assert(scope_search(invalid_scope, "x") == NULL);
 
     scope_free(invalid_scope);
 
-    // 8. Neplatny datovy typ parametru.
+    /* 8. Ověří odmítnutí parametru s neplatným datovým typem. */
     Scope *type_scope = scope_create(global);
     assert(type_scope != NULL);
 
@@ -86,13 +93,13 @@ int main(void)
         type_scope, invalid_type_params, 2
     ) == SEMANTIC_TYPE_ERROR);
 
-    // Pri chybe se nesmi vlozit zadny parametr.
+    /* Při chybě nesmí být zaregistrován žádný parametr. */
     assert(scope_search(type_scope, "x") == NULL);
     assert(scope_search(type_scope, "y") == NULL);
 
     scope_free(type_scope);
 
-    // 9. Prazdny nazev parametru.
+    /* 9. Ověří odmítnutí parametru s prázdným názvem. */
     Scope *empty_scope = scope_create(global);
     assert(empty_scope != NULL);
 
@@ -106,7 +113,7 @@ int main(void)
 
     scope_free(empty_scope);
 
-    // 10. NULL nazev parametru.
+    /* 10. Ověří odmítnutí parametru s názvem NULL. */
     Scope *null_scope = scope_create(global);
     assert(null_scope != NULL);
 
@@ -120,7 +127,7 @@ int main(void)
 
     scope_free(null_scope);
 
-    // 11. Prazdny seznam parametru.
+    /* 11. Ověří správné zpracování prázdného seznamu parametrů. */
     Scope *empty_list_scope = scope_create(global);
     assert(empty_list_scope != NULL);
 
@@ -130,12 +137,12 @@ int main(void)
 
     scope_free(empty_list_scope);
 
-    // 12. NULL seznam pri nenulovem poctu.
+    /* 12. Ověří odmítnutí seznamu NULL při nenulovém počtu parametrů. */
     assert(semantic_register_parameters(
         function_scope, NULL, 2
     ) == SEMANTIC_INTERNAL_ERROR);
 
-    // Uvolneni pameti.
+    /* Uvolní vytvořené rozsahy platnosti. */
     scope_free(function_scope);
     scope_free(global);
 

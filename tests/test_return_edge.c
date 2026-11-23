@@ -1,55 +1,61 @@
+/*
+ * Ověřuje krajní případy sémantické kontroly návratových hodnot.
+ * Testuje kompatibilitu návratových typů a implicitní převod Int na Double.
+ * Kontroluje správné zpracování příkazu return bez hodnoty
+ * a odmítnutí neznámých, nepovolených nebo neplatných datových typů.
+ */
 #include "semantic.h"
 #include <assert.h>
 #include <stdio.h>
 
 int main(void)
 {
-    // Platny navrat Int.
+    /* Ověří platný návrat hodnoty Int z funkce typu Int. */
     assert(semantic_check_return(
         TYPE_INT, TYPE_INT, true
     ) == SEMANTIC_OK);
 
-    // Implicitni konverze Int na Double.
+    /* Ověří povolenou implicitní konverzi Int na Double. */
     assert(semantic_check_return(
         TYPE_DOUBLE, TYPE_INT, true
     ) == SEMANTIC_OK);
 
-    // Nespravny navratovy typ.
+    /* Ověří odmítnutí nekompatibilního návratového typu String. */
     assert(semantic_check_return(
         TYPE_INT, TYPE_STRING, true
     ) == SEMANTIC_TYPE_ERROR);
 
-    // Neznamy typ vracene hodnoty.
+    /* Ověří odmítnutí neznámého typu vracené hodnoty. */
     assert(semantic_check_return(
         TYPE_UNIT, TYPE_UNKNOWN, true
     ) == SEMANTIC_TYPE_ERROR);
 
-    // TYPE_ANY neni konkretni typ vyrazu.
+    /* Ověří odmítnutí TYPE_ANY jako nekonkrétního typu výrazu. */
     assert(semantic_check_return(
         TYPE_UNIT, TYPE_ANY, true
     ) == SEMANTIC_TYPE_ERROR);
 
-    // Neznamy navratovy typ funkce.
+    /* Ověří odmítnutí neznámého návratového typu funkce. */
     assert(semantic_check_return(
         TYPE_UNKNOWN, TYPE_INT, true
     ) == SEMANTIC_TYPE_ERROR);
 
-    // Samostatny return ve funkci Unit.
+    /* Ověří platný příkaz return bez hodnoty ve funkci typu Unit. */
     assert(semantic_check_return(
         TYPE_UNIT, TYPE_UNKNOWN, false
     ) == SEMANTIC_OK);
 
-    // Samostatny return ve funkci Int.
+    /* Ověří odmítnutí příkazu return bez hodnoty ve funkci typu Int. */
     assert(semantic_check_return(
         TYPE_INT, TYPE_UNKNOWN, false
     ) == SEMANTIC_TYPE_ERROR);
 
-    // Boolean neni povoleny navratovy datovy typ.
+    /* Ověří odmítnutí nepovoleného návratového datového typu Boolean. */
     assert(semantic_check_return(
         TYPE_UNIT, TYPE_BOOLEAN, true
     ) == SEMANTIC_TYPE_ERROR);
 
-    // Neplatna hodnota enumu.
+    /* Ověří odmítnutí neplatné hodnoty výčtového typu DataType. */
     assert(semantic_check_return(
         TYPE_UNIT, (DataType)999, true
     ) == SEMANTIC_TYPE_ERROR);

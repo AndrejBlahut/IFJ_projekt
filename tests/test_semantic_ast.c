@@ -1,10 +1,17 @@
+/*
+ * Ověřuje integraci sémantické analýzy s abstraktním syntaktickým stromem.
+ * Testuje zpracování jednoduchého programu a odvozování návratových typů
+ * funkcí z výrazů i víceřádkových bloků.
+ * Kontroluje použití odvozeného typu při volání funkce
+ * a správné odmítnutí nekompatibilního datového typu.
+ */
 #include "semantic.h"
 #include "ast.h"
 
 #include <assert.h>
 #include <stdio.h>
 
-/* Vytvori vstupni funkci @main s navratovym typem Unit. */
+/* Vytvoří vstupní funkci main s explicitním návratovým typem Unit. */
 static AstNode *create_main_function(void)
 {
     AstNode *function = ast_create(AST_FUNCTION, 1, 0);
@@ -21,7 +28,7 @@ static AstNode *create_main_function(void)
     return function;
 }
 
-/* Vytvori volani funkce bez argumentu. */
+/* Vytvoří uzel AST představující volání funkce bez argumentů. */
 static AstNode *create_function_call(const char *name)
 {
     AstNode *call = ast_create(AST_CALL, 1, 0);
@@ -31,7 +38,11 @@ static AstNode *create_function_call(const char *name)
     return call;
 }
 
-/* Overi semantickou analyzu jednoducheho AST programu. */
+/*
+ * Ověří sémantickou analýzu jednoduchého programu.
+ * Program obsahuje pouze vstupní funkci main s blokem
+ * zakončeným hodnotou Unit.
+ */
 static void test_basic_program(void)
 {
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
@@ -56,13 +67,18 @@ static void test_basic_program(void)
     function->as.function.body = body;
     assert(ast_append(program, function));
 
+    /* Ověří úspěšnou analýzu základního AST programu. */
     SemanticResult result = semantic_analyze_program(program);
     assert(result == SEMANTIC_OK);
 
     ast_destroy(program);
 }
 
-/* Overi odvozeni navratoveho typu z jednoducheho vyrazu. */
+/*
+ * Ověří odvození návratového typu funkce z jednoduchého výrazu.
+ * Funkce cislo nemá explicitní návratový typ a její tělo
+ * obsahuje celočíselný literál 42.
+ */
 static void test_inferred_return_type(void)
 {
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
@@ -82,13 +98,18 @@ static void test_inferred_return_type(void)
     assert(ast_append(program, function));
     assert(ast_append(program, create_main_function()));
 
+    /* Ověří, že se návratový typ Int správně odvodí. */
     SemanticResult result = semantic_analyze_program(program);
     assert(result == SEMANTIC_OK);
 
     ast_destroy(program);
 }
 
-/* Overi odvozeni navratoveho typu z vice­radkoveho bloku. */
+/*
+ * Ověří odvození návratového typu z víceřádkového bloku.
+ * Funkce nejprve deklaruje proměnnou x s hodnotou 42
+ * a následně ji použije jako poslední výraz bloku.
+ */
 static void test_inferred_block_return_type(void)
 {
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
@@ -104,6 +125,7 @@ static void test_inferred_block_return_type(void)
     AstNode *body = ast_create(AST_BLOCK, 2, 0);
     assert(body != NULL);
 
+    /* Deklaruje neměnnou proměnnou x s odvozovaným typem Int. */
     AstNode *declaration = ast_create(AST_VAR_DECL, 3, 0);
     assert(declaration != NULL);
     assert(ast_set_name(declaration, "x"));
@@ -116,6 +138,7 @@ static void test_inferred_block_return_type(void)
 
     assert(ast_append(body, declaration));
 
+    /* Použije proměnnou x jako poslední výraz těla funkce. */
     AstNode *identifier = ast_create(AST_IDENTIFIER, 4, 0);
     assert(identifier != NULL);
     assert(ast_set_name(identifier, "x"));
@@ -126,13 +149,18 @@ static void test_inferred_block_return_type(void)
     assert(ast_append(program, function));
     assert(ast_append(program, create_main_function()));
 
+    /* Ověří správné odvození návratového typu z posledního výrazu. */
     SemanticResult result = semantic_analyze_program(program);
     assert(result == SEMANTIC_OK);
 
     ast_destroy(program);
 }
 
-/* Overi, ze odvozeny typ lze pouzit pri dalsim volani funkce. */
+/*
+ * Ověří použití odvozeného návratového typu při volání funkce.
+ * Funkce cislo vrací Int a její výsledek se ukládá
+ * do proměnné vysledek se stejným deklarovaným typem.
+ */
 static void test_inferred_type_in_call(void)
 {
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
@@ -151,6 +179,7 @@ static void test_inferred_type_in_call(void)
 
     assert(ast_append(program, function));
 
+    /* Připraví funkci main, která použije výsledek funkce cislo. */
     AstNode *main_function = ast_create(AST_FUNCTION, 2, 0);
     assert(main_function != NULL);
     assert(ast_set_name(main_function, "main"));
@@ -162,6 +191,7 @@ static void test_inferred_type_in_call(void)
     AstNode *body = ast_create(AST_BLOCK, 3, 0);
     assert(body != NULL);
 
+    /* Deklaruje proměnnou typu Int inicializovanou voláním funkce. */
     AstNode *declaration = ast_create(AST_VAR_DECL, 4, 0);
     assert(declaration != NULL);
     assert(ast_set_name(declaration, "vysledek"));
@@ -176,13 +206,18 @@ static void test_inferred_type_in_call(void)
     main_function->as.function.body = body;
     assert(ast_append(program, main_function));
 
+    /* Ověří kompatibilitu odvozeného návratového typu s proměnnou Int. */
     SemanticResult result = semantic_analyze_program(program);
     assert(result == SEMANTIC_OK);
 
     ast_destroy(program);
 }
 
-/* Overi chybu pri pouziti odvozeneho typu jako nekompatibilniho typu. */
+/*
+ * Ověří odmítnutí nekompatibilního použití odvozeného typu.
+ * Funkce cislo vrací Int, ale její výsledek se pokouší
+ * uložit do proměnné typu String.
+ */
 static void test_inferred_type_mismatch(void)
 {
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
@@ -201,6 +236,7 @@ static void test_inferred_type_mismatch(void)
 
     assert(ast_append(program, function));
 
+    /* Připraví funkci main s nekompatibilní deklarací proměnné. */
     AstNode *main_function = ast_create(AST_FUNCTION, 2, 0);
     assert(main_function != NULL);
     assert(ast_set_name(main_function, "main"));
@@ -212,6 +248,7 @@ static void test_inferred_type_mismatch(void)
     AstNode *body = ast_create(AST_BLOCK, 3, 0);
     assert(body != NULL);
 
+    /* Inicializuje proměnnou String návratovou hodnotou typu Int. */
     AstNode *declaration = ast_create(AST_VAR_DECL, 4, 0);
     assert(declaration != NULL);
     assert(ast_set_name(declaration, "vysledek"));
@@ -226,13 +263,14 @@ static void test_inferred_type_mismatch(void)
     main_function->as.function.body = body;
     assert(ast_append(program, main_function));
 
+    /* Ověří, že nekompatibilní typy způsobí sémantickou chybu. */
     SemanticResult result = semantic_analyze_program(program);
     assert(result == SEMANTIC_TYPE_ERROR);
 
     ast_destroy(program);
 }
 
-/* Spusti vsechny integracni testy semanticke analyzy AST. */
+/* Postupně spustí všechny integrační testy sémantické analýzy AST. */
 int main(void)
 {
     test_basic_program();

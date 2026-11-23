@@ -1,10 +1,17 @@
+/*
+ * Ověřuje sémantickou analýzu podmínky if, která není
+ * posledním příkazem v těle funkce.
+ * Testuje odvozování návratového typu podle posledního výrazu
+ * funkce, nikoliv podle předcházející podmínky if.
+ * Kontroluje správné přijetí funkce zakončené celočíselnou hodnotou.
+ */
 #include "semantic.h"
 #include "ast.h"
 
 #include <assert.h>
 #include <stdio.h>
 
-/* Vytvori celo ciselny literal. */
+/* Vytvoří celočíselný literál se zadanou hodnotou. */
 static AstNode *create_int(int value)
 {
     AstNode *node = ast_create(AST_INT, 1, 0);
@@ -14,7 +21,7 @@ static AstNode *create_int(int value)
     return node;
 }
 
-/* Vytvori blok s jednim celym cislem. */
+/* Vytvoří blok obsahující jediný celočíselný výraz. */
 static AstNode *create_int_block(int value)
 {
     AstNode *block = ast_create(AST_BLOCK, 1, 0);
@@ -24,7 +31,7 @@ static AstNode *create_int_block(int value)
     return block;
 }
 
-/* Vytvori podminku 1 < 2. */
+/* Vytvoří relační podmínku 1 < 2. */
 static AstNode *create_condition(void)
 {
     AstNode *node = ast_create(AST_BINARY, 1, 0);
@@ -37,7 +44,12 @@ static AstNode *create_condition(void)
     return node;
 }
 
-/* Vytvori funkci s if a poslednim vyrazem 42. */
+/*
+ * Vytvoří funkci s podmínkou if a posledním výrazem 42.
+ * Obě větve if obsahují celočíselné hodnoty, ale podmínka
+ * není posledním příkazem těla funkce.
+ * Návratový typ se proto odvozuje z posledního výrazu 42.
+ */
 static AstNode *create_function(void)
 {
     AstNode *function = ast_create(AST_FUNCTION, 1, 0);
@@ -64,7 +76,7 @@ static AstNode *create_function(void)
     return function;
 }
 
-/* Vytvori vstupni funkci main. */
+/* Vytvoří povinnou vstupní funkci main s návratovým typem Unit. */
 static AstNode *create_main(void)
 {
     AstNode *function = ast_create(AST_FUNCTION, 1, 0);
@@ -86,7 +98,7 @@ static AstNode *create_main(void)
     return function;
 }
 
-/* Overi if, ktery neni poslednim prikazem funkce. */
+/* Ověří správné zpracování if, které není posledním příkazem funkce. */
 int main(void)
 {
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
@@ -95,6 +107,7 @@ int main(void)
     assert(ast_append(program, create_function()));
     assert(ast_append(program, create_main()));
 
+    /* Spustí sémantickou analýzu připraveného programu. */
     SemanticResult result = semantic_analyze_program(program);
 
     if (result != SEMANTIC_OK) {
@@ -105,6 +118,7 @@ int main(void)
         );
     }
 
+    /* Ověří, že program prošel sémantickou analýzou bez chyby. */
     assert(result == SEMANTIC_OK);
 
     ast_destroy(program);

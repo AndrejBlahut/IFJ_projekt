@@ -1,3 +1,10 @@
+/*
+ * Ověřuje krajní případy volání vestavěných funkcí.
+ * Testuje správné předávání argumentů funkcím print a toStr.
+ * Kontroluje odmítnutí neznámých a nepovolených datových typů,
+ * nesprávného počtu argumentů, nedefinovaných funkcí
+ * a neplatného seznamu argumentů.
+ */
 #include "semantic.h"
 #include <assert.h>
 #include <stdio.h>
@@ -7,6 +14,7 @@ int main(void)
     Scope *global = scope_create(NULL);
     assert(global != NULL);
 
+    /* Zaregistruje vestavěné funkce do globálního rozsahu platnosti. */
     assert(semantic_register_builtins(global)
            == SEMANTIC_OK);
 
@@ -16,42 +24,42 @@ int main(void)
     DataType invalid_any[] = {TYPE_ANY};
     DataType invalid_boolean[] = {TYPE_BOOLEAN};
 
-    // Spravne volani print(Int)
+    /* Ověří správné volání funkce print s argumentem typu Int. */
     assert(semantic_check_function_call(
         global, "print", valid_int, 1
     ) == SEMANTIC_OK);
 
-    // Spravne volani toStr(String)
+    /* Ověří správné volání funkce toStr s argumentem typu String. */
     assert(semantic_check_function_call(
         global, "toStr", valid_string, 1
     ) == SEMANTIC_OK);
 
-    // Neznamy typ argumentu
+    /* Ověří odmítnutí argumentu s neznámým datovým typem. */
     assert(semantic_check_function_call(
         global, "print", invalid_unknown, 1
     ) == SEMANTIC_ARGUMENT_ERROR);
 
-    // TYPE_ANY neni konkretni typ vyrazu
+    /* Ověří odmítnutí TYPE_ANY jako nekonkrétního typu výrazu. */
     assert(semantic_check_function_call(
         global, "print", invalid_any, 1
     ) == SEMANTIC_ARGUMENT_ERROR);
 
-    // Boolean zatim nepovolujeme jako argument Any
+    /* Ověří odmítnutí typu Boolean jako argumentu typu Any. */
     assert(semantic_check_function_call(
         global, "print", invalid_boolean, 1
     ) == SEMANTIC_ARGUMENT_ERROR);
 
-    // Chybny pocet argumentu
+    /* Ověří odmítnutí volání print bez požadovaného argumentu. */
     assert(semantic_check_function_call(
         global, "print", NULL, 0
     ) == SEMANTIC_ARGUMENT_ERROR);
 
-    // Neexistujici funkce
+    /* Ověří chybu při volání nedefinované funkce. */
     assert(semantic_check_function_call(
         global, "neexistuje", NULL, 0
     ) == SEMANTIC_UNDEFINED);
 
-    // NULL argumenty pri nenulovem poctu
+    /* Ověří odmítnutí seznamu NULL při nenulovém počtu argumentů. */
     assert(semantic_check_function_call(
         global, "print", NULL, 1
     ) == SEMANTIC_INTERNAL_ERROR);

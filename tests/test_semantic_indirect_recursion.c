@@ -1,10 +1,20 @@
+/*
+ * Ověřuje sémantickou kontrolu nepřímé rekurze mezi funkcemi.
+ * Testuje vzájemné volání dvou funkcí, z nichž jedna nemá
+ * explicitně uvedený návratový typ.
+ * Kontroluje správné rozpoznání typové chyby při odvozování
+ * návratového typu v rekurzivním volání.
+ */
 #include "semantic.h"
 #include "ast.h"
 
 #include <assert.h>
 #include <stdio.h>
 
-/* Vytvori funkci volajici jinou funkci. */
+/*
+ * Vytvoří funkci volající jinou funkci.
+ * Umožňuje nastavit explicitní nebo odvozovaný návratový typ.
+ */
 static AstNode *create_function(
     const char *name,
     const char *called_name,
@@ -29,7 +39,7 @@ static AstNode *create_function(
     return function;
 }
 
-/* Vytvori vstupni funkci main. */
+/* Vytvoří povinnou vstupní funkci main s návratovým typem Unit. */
 static AstNode *create_main(void)
 {
     AstNode *function = ast_create(AST_FUNCTION, 1, 0);
@@ -52,30 +62,40 @@ static AstNode *create_main(void)
     return function;
 }
 
-/* Overi nepr imou rekurzi bez explicitniho typu. */
+/*
+ * Ověří odmítnutí nepřímé rekurze bez explicitního návratového typu.
+ * Funkce prvni volá funkci druha a funkce druha zpětně volá prvni.
+ * Návratový typ funkce prvni nelze bezpečně odvodit.
+ */
 int main(void)
 {
+    /* Vytvoří prázdný AST program pro testované funkce. */
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
     assert(program != NULL);
 
+    /* Připraví první funkci bez explicitního návratového typu. */
     AstNode *first = create_function(
         "prvni",
         "druha",
         false
     );
 
+    /* Připraví druhou funkci s návratovým typem Int. */
     AstNode *second = create_function(
         "druha",
         "prvni",
         true
     );
 
+    /* Přidá obě rekurzivní funkce a povinnou funkci main. */
     assert(ast_append(program, first));
     assert(ast_append(program, second));
     assert(ast_append(program, create_main()));
 
+    /* Spustí sémantickou analýzu vzájemně rekurzivních funkcí. */
     SemanticResult result = semantic_analyze_program(program);
 
+    /* Při neočekávaném výsledku vypíše skutečný chybový kód. */
     if (result != SEMANTIC_TYPE_ERROR) {
         fprintf(
             stderr,
@@ -84,8 +104,10 @@ int main(void)
         );
     }
 
+    /* Ověří, že nepřímá rekurze vyvolala očekávanou typovou chybu. */
     assert(result == SEMANTIC_TYPE_ERROR);
 
+    /* Uvolní paměť použitou pro abstraktní syntaktický strom. */
     ast_destroy(program);
 
     printf("Test neprime rekurze prosel!\n");

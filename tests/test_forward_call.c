@@ -1,3 +1,10 @@
+/*
+ * Ověřuje sémantickou kontrolu dopředného volání funkcí.
+ * Testuje dvouprůchodové zpracování programu, při kterém
+ * se nejprve zaregistrují funkce a následně kontrolují jejich volání.
+ * Kontroluje správné argumenty, návratové typy, platnost vstupní
+ * funkce a odmítnutí chybných nebo nedefinovaných volání.
+ */
 #include "semantic.h"
 #include <assert.h>
 #include <stdio.h>
@@ -7,9 +14,10 @@ int main(void)
     Scope *global = scope_create(NULL);
     assert(global != NULL);
 
-    // Simulujeme prvni pruchod programem.
-    // Zaregistrujeme funkce pred kontrolou jejich tel.
-
+    /*
+     * Simuluje první průchod programem.
+     * Nejprve zaregistruje funkce před kontrolou jejich těl.
+     */
     FunctionParam params[] = {
         {"a", TYPE_INT},
         {"b", TYPE_INT}
@@ -27,12 +35,15 @@ int main(void)
         TYPE_UNIT, true
     ) == SEMANTIC_OK);
 
-    // Overime platnost vstupni funkce.
+    /* Ověří správnou registraci vstupní funkce programu. */
     assert(semantic_check_main(global)
            == SEMANTIC_OK);
 
-    // Simulujeme druhy pruchod:
-    // Kontrolujeme volani soucet z funkce run.
+    /*
+     * Simuluje druhý průchod programem.
+     * Ověří volání dříve zaregistrované funkce soucet
+     * se dvěma argumenty typu Int.
+     */
     DataType arguments[] = {
         TYPE_INT,
         TYPE_INT
@@ -43,7 +54,7 @@ int main(void)
         arguments, 2
     ) == SEMANTIC_OK);
 
-    // Zjistime navratovy typ volane funkce.
+    /* Ověří správné získání návratového typu volané funkce. */
     DataType return_type = TYPE_UNKNOWN;
 
     assert(semantic_get_function_return_type(
@@ -52,13 +63,13 @@ int main(void)
 
     assert(return_type == TYPE_INT);
 
-    // Kontrola spatneho poctu argumentu.
+    /* Ověří odmítnutí volání s nedostatečným počtem argumentů. */
     assert(semantic_check_function_call(
         global, "soucet",
         arguments, 1
     ) == SEMANTIC_ARGUMENT_ERROR);
 
-    // Kontrola spatneho typu argumentu.
+    /* Ověří odmítnutí volání s nekompatibilním typem argumentu. */
     DataType wrong_arguments[] = {
         TYPE_STRING,
         TYPE_INT
@@ -69,7 +80,7 @@ int main(void)
         wrong_arguments, 2
     ) == SEMANTIC_ARGUMENT_ERROR);
 
-    // Neexistujici funkce.
+    /* Ověří chybu při volání nedefinované funkce. */
     assert(semantic_check_function_call(
         global, "neexistuje",
         NULL, 0

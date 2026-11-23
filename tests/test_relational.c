@@ -1,3 +1,9 @@
+/*
+ * Ověřuje sémantickou kontrolu relačních a porovnávacích operátorů.
+ * Testuje porovnávání číselných a řetězcových datových typů.
+ * Kontroluje správné určení výsledného typu Boolean
+ * a odmítnutí nekompatibilních nebo neznámých operandů.
+ */
 #include "semantic.h"
 #include <assert.h>
 #include <stdio.h>
@@ -5,39 +11,39 @@
 int main(void) {
     DataType result = TYPE_UNKNOWN;
 
-    // Int < Double
+    /* Ověří platné porovnání Int < Double s výsledkem Boolean. */
     assert(semantic_check_relational(
         OP_LT, TYPE_INT, TYPE_DOUBLE, &result
     ) == SEMANTIC_OK);
     assert(result == TYPE_BOOLEAN);
 
-    // String >= String
+    /* Ověří platné porovnání String >= String. */
     assert(semantic_check_relational(
         OP_GE, TYPE_STRING, TYPE_STRING, &result
     ) == SEMANTIC_OK);
     assert(result == TYPE_BOOLEAN);
 
-    // Int == Double
+    /* Ověří povolené porovnání rovnosti Int == Double. */
     assert(semantic_check_relational(
         OP_EQ, TYPE_INT, TYPE_DOUBLE, &result
     ) == SEMANTIC_OK);
 
-    // String != String
+    /* Ověří platné porovnání nerovnosti String != String. */
     assert(semantic_check_relational(
         OP_NE, TYPE_STRING, TYPE_STRING, &result
     ) == SEMANTIC_OK);
 
-    // Int < String - chyba 6
+    /* Ověří odmítnutí nekompatibilního porovnání Int < String. */
     assert(semantic_check_relational(
         OP_LT, TYPE_INT, TYPE_STRING, &result
     ) == SEMANTIC_TYPE_ERROR);
 
-    // String == Int - chyba 6
+    /* Ověří odmítnutí nekompatibilního porovnání String == Int. */
     assert(semantic_check_relational(
         OP_EQ, TYPE_STRING, TYPE_INT, &result
     ) == SEMANTIC_TYPE_ERROR);
 
-    // Neznamy typ
+    /* Ověří odmítnutí porovnání operandů s neznámým typem. */
     assert(semantic_check_relational(
         OP_EQ, TYPE_UNKNOWN, TYPE_UNKNOWN, &result
     ) == SEMANTIC_TYPE_ERROR);

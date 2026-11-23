@@ -1,3 +1,9 @@
+/*
+ * Ověřuje správnou deklaraci funkcí v tabulce symbolů.
+ * Testuje registraci funkcí, duplicitní deklarace a názvy parametrů.
+ * Kontroluje také požadavky na vstupní funkci @main
+ * a správné uložení signatury funkce v tabulce symbolů.
+ */
 #include "semantic.h"
 #include <assert.h>
 #include <stdio.h>
@@ -11,19 +17,19 @@ int main(void) {
         {.name = "b", .type = TYPE_DOUBLE}
     };
 
-    // Spravna deklarace funkce
+    /* Ověří správnou deklaraci funkce se dvěma parametry. */
     assert(semantic_declare_function(
         global, "soucet", params, 2,
         TYPE_DOUBLE, false
     ) == SEMANTIC_OK);
 
-    // Opakovana deklarace stejne funkce
+    /* Ověří odmítnutí opakované deklarace stejné funkce. */
     assert(semantic_declare_function(
         global, "soucet", params, 2,
         TYPE_DOUBLE, false
     ) == SEMANTIC_REDEFINITION);
 
-    // Duplicitni nazvy parametru
+    /* Ověří odmítnutí funkce s duplicitními názvy parametrů. */
     FunctionParam duplicate_params[] = {
         {.name = "x", .type = TYPE_INT},
         {.name = "x", .type = TYPE_DOUBLE}
@@ -34,25 +40,25 @@ int main(void) {
         TYPE_INT, false
     ) == SEMANTIC_REDEFINITION);
 
-    // @main nesmi mit parametry
+    /* Ověří odmítnutí vstupní funkce @main s parametry. */
     assert(semantic_declare_function(
         global, "mainSParametrem", params, 2,
         TYPE_UNIT, true
     ) == SEMANTIC_ARGUMENT_ERROR);
 
-    // @main musi vracet Unit
+    /* Ověří odmítnutí vstupní funkce @main s návratovým typem Int. */
     assert(semantic_declare_function(
         global, "mainSpatnyTyp", NULL, 0,
         TYPE_INT, true
     ) == SEMANTIC_TYPE_ERROR);
 
-    // Spravna vstupni funkce
+    /* Ověří správnou deklaraci vstupní funkce bez parametrů a s typem Unit. */
     assert(semantic_declare_function(
         global, "spusteni", NULL, 0,
         TYPE_UNIT, true
     ) == SEMANTIC_OK);
 
-    // Kontrola ulozene signatury
+    /* Ověří správné uložení signatury funkce soucet v tabulce symbolů. */
     AVLNode *found = avl_search(
         global->symbols, "soucet"
     );

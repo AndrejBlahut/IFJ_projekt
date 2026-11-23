@@ -1,39 +1,46 @@
+/*
+ * Ověřuje sémantickou kontrolu návratových hodnot funkcí.
+ * Testuje kompatibilitu deklarovaného návratového typu
+ * se skutečným typem vrácené hodnoty.
+ * Kontroluje povolené typové převody, příkaz return bez hodnoty
+ * a správné odmítnutí nekompatibilních nebo neznámých typů.
+ */
 #include "semantic.h"
 #include <assert.h>
 #include <stdio.h>
 
 int main(void) {
-    // Int funkce vraci Int
+    /* Ověří správný návrat hodnoty Int z funkce typu Int. */
     assert(semantic_check_return(
         TYPE_INT, TYPE_INT, true
     ) == SEMANTIC_OK);
 
-    // Povoleny prevod Int na Double
+    /* Ověří povolený implicitní převod Int na Double. */
     assert(semantic_check_return(
         TYPE_DOUBLE, TYPE_INT, true
     ) == SEMANTIC_OK);
 
-    // String neni kompatibilni s Int
+    /* Ověří odmítnutí návratu hodnoty String z funkce typu Int. */
     assert(semantic_check_return(
         TYPE_INT, TYPE_STRING, true
     ) == SEMANTIC_TYPE_ERROR);
 
-    // Samostatny return ve funkci Unit
+    /* Ověří samostatný příkaz return ve funkci typu Unit. */
     assert(semantic_check_return(
         TYPE_UNIT, TYPE_UNIT, false
     ) == SEMANTIC_OK);
 
-    // Samostatny return ve funkci Int
+    /* Ověří odmítnutí příkazu return bez hodnoty ve funkci typu Int. */
     assert(semantic_check_return(
         TYPE_INT, TYPE_UNIT, false
     ) == SEMANTIC_TYPE_ERROR);
 
-    // Funkce s explicitnim Unit zahodi hodnotu
+    /* Ověří povolené zahození návratové hodnoty ve funkci typu Unit. */
     assert(semantic_check_return(
         TYPE_UNIT, TYPE_INT, true
     ) == SEMANTIC_OK);
 
-    // Neznamy navratovy typ
+    /* Ověří odmítnutí neznámého návratového typu funkce. */
     assert(semantic_check_return(
         TYPE_UNKNOWN, TYPE_INT, true
     ) == SEMANTIC_TYPE_ERROR);

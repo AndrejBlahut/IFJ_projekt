@@ -1,3 +1,9 @@
+/*
+ * Ověřuje krajní případy deklarace funkcí a jejich parametrů.
+ * Testuje neplatné názvy parametrů, duplicitní názvy
+ * a správnou registraci funkce s platnými parametry.
+ * Kontroluje odpovídající návratové kódy sémantické analýzy.
+ */
 #include "semantic.h"
 #include <assert.h>
 #include <stdio.h>
@@ -7,7 +13,7 @@ int main(void)
     Scope *global = scope_create(NULL);
     assert(global != NULL);
 
-    // Funkce s prazdnym nazvem parametru
+    /* Ověří odmítnutí funkce s prázdným názvem parametru. */
     FunctionParam empty_param[] = {
         {"", TYPE_INT}
     };
@@ -18,7 +24,7 @@ int main(void)
         TYPE_INT, false
     ) == SEMANTIC_INTERNAL_ERROR);
 
-    // Funkce s NULL nazvem parametru
+    /* Ověří odmítnutí funkce s názvem parametru NULL. */
     FunctionParam null_param[] = {
         {NULL, TYPE_INT}
     };
@@ -29,7 +35,7 @@ int main(void)
         TYPE_INT, false
     ) == SEMANTIC_INTERNAL_ERROR);
 
-    // Dva parametry se stejnym nazvem
+    /* Ověří odmítnutí dvou parametrů se stejným názvem. */
     FunctionParam duplicate_params[] = {
         {"a", TYPE_INT},
         {"a", TYPE_DOUBLE}
@@ -41,7 +47,7 @@ int main(void)
         TYPE_INT, false
     ) == SEMANTIC_REDEFINITION);
 
-    // Platne parametry
+    /* Ověří správnou deklaraci funkce se dvěma platnými parametry. */
     FunctionParam valid_params[] = {
         {"a", TYPE_INT},
         {"b", TYPE_DOUBLE}

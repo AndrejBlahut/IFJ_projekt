@@ -1,26 +1,33 @@
+/*
+ * Ověřuje sémantickou kontrolu kompatibility datových typů.
+ * Testuje kompatibilitu shodných typů a povolený implicitní
+ * převod z Int na Double.
+ * Kontroluje také odmítnutí nepovolených převodů,
+ * nekompatibilních a neznámých datových typů.
+ */
 #include "semantic.h"
 #include <stdio.h>
 #include <assert.h>
 
 int main(void) {
-    // Stejne typy
+    /* Ověří kompatibilitu shodných datových typů. */
     assert(semantic_types_compatible(TYPE_INT, TYPE_INT));
     assert(semantic_types_compatible(TYPE_DOUBLE, TYPE_DOUBLE));
     assert(semantic_types_compatible(TYPE_STRING, TYPE_STRING));
     assert(semantic_types_compatible(TYPE_UNIT, TYPE_UNIT));
 
-    // Povolena implicitni konverze Int -> Double
+    /* Ověří povolený implicitní převod z Int na Double. */
     assert(semantic_types_compatible(TYPE_DOUBLE, TYPE_INT));
 
-    // Zakazana implicitni konverze Double -> Int
+    /* Ověří odmítnutí implicitního převodu z Double na Int. */
     assert(!semantic_types_compatible(TYPE_INT, TYPE_DOUBLE));
 
-    // Nekompatibilni typy
+    /* Ověří odmítnutí vzájemně nekompatibilních datových typů. */
     assert(!semantic_types_compatible(TYPE_INT, TYPE_STRING));
     assert(!semantic_types_compatible(TYPE_STRING, TYPE_DOUBLE));
     assert(!semantic_types_compatible(TYPE_UNIT, TYPE_INT));
 
-    // Neznamy typ
+    /* Ověří odmítnutí neznámého typu na obou stranách porovnání. */
     assert(!semantic_types_compatible(TYPE_UNKNOWN, TYPE_INT));
     assert(!semantic_types_compatible(TYPE_INT, TYPE_UNKNOWN));
     assert(!semantic_types_compatible(TYPE_UNKNOWN, TYPE_UNKNOWN));
