@@ -5,6 +5,27 @@
 #include <stdlib.h>
 #include <string.h>
 
+enum {
+    AST_NUMERIC_TEMP_NONE = 0,
+    AST_NUMERIC_TEMP_RESULT = 1,
+    AST_NUMERIC_TEMP_CONVERSION = 2
+};
+
+typedef struct {
+    const AstNode *expression;
+    char operand[256];
+    GeneratorResolveIdentifier resolver;
+    void *resolver_context;
+    DataType left_type;
+    DataType right_type;
+    char left_operand[256];
+    char right_operand[256];
+    int has_numeric_types;
+    int numeric_temp_role;
+    DataType result_type;
+} AstTempBinding;
+
+/* Zapíše jeden řádek cílového kódu a zaznamená chybu výstupu. */
 static int write_line(Generator *generator, const char *format, ...)
 {
     va_list arguments;
@@ -25,6 +46,7 @@ static int write_line(Generator *generator, const char *format, ...)
     return 0;
 }
 
+/* Ověří, zda token obsahuje pouze povolené znaky. */
 static int valid_token(const char *token)
 {
     size_t i;
@@ -41,6 +63,7 @@ static int valid_token(const char *token)
     return 1;
 }
 
+/* Ověří název rámce GF, LF nebo TF. */
 static int valid_frame(const char *frame)
 {
     return frame != NULL && (strcmp(frame, "GF") == 0 ||
@@ -48,6 +71,7 @@ static int valid_frame(const char *frame)
                              strcmp(frame, "TF") == 0);
 }
 
+/* Ověří znak použitý v názvu proměnné nebo návěští. */
 static int valid_name_character(unsigned char character, int first)
 {
     int is_letter = (character >= 'A' && character <= 'Z') ||
@@ -58,6 +82,7 @@ static int valid_name_character(unsigned char character, int first)
     return is_letter || (!first && is_digit) || is_special;
 }
 
+/* Ověří platnost názvu proměnné. */
 static int valid_variable_name(const char *name)
 {
     size_t i;
@@ -74,11 +99,13 @@ static int valid_variable_name(const char *name)
     return 1;
 }
 
+/* Ověří platnost názvu návěští. */
 static int valid_label(const char *label)
 {
     return valid_variable_name(label);
 }
 
+/* Ověří operand proměnné včetně označení rámce. */
 static int valid_variable(const char *variable)
 {
     const char *separator;
@@ -97,6 +124,7 @@ static int valid_variable(const char *variable)
     return 1;
 }
 
+/* Ověří celočíselnou konstantu a případně vrátí její hodnotu. */
 static int valid_integer_constant(const char *value, long long *number)
 {
     char *end;
@@ -116,6 +144,7 @@ static int valid_integer_constant(const char *value, long long *number)
     return 1;
 }
 
+/* Ověří platnost symbolu v jazyce IFJcode26. */
 static int valid_symbol(const char *symbol)
 {
     const char *separator;
@@ -157,6 +186,7 @@ static int valid_symbol(const char *symbol)
     return 0;
 }
 
+/* Vytvoří jedinečný název z prefixu a pořadového čísla. */
 static int make_name(const char *prefix, unsigned long number, char *buffer,
                      size_t buffer_size)
 {
@@ -169,6 +199,7 @@ static int make_name(const char *prefix, unsigned long number, char *buffer,
     return written < 0 || (size_t)written >= buffer_size ? -1 : 0;
 }
 
+/* Zapíše obsah řetězce s potřebným escapováním znaků. */
 static int write_string_payload(Generator *generator, const char *value,
                                 size_t length)
 {
@@ -197,6 +228,41 @@ static int write_string_payload(Generator *generator, const char *value,
     return 0;
 }
 
+/* Zapíše řetězec jako operand typu string. */
+static int emit_string_operand(Generator *generator, const char *value,
+                               size_t length)
+{
+    if (generator == NULL || generator->output == NULL || value == NULL ||
+        generator->failed || fputs("string@", generator->output) == EOF) {
+        if (generator != NULL) {
+            generator->failed = 1;
+        }
+        return -1;
+    }
+    return write_string_payload(generator, value, length);
+}
+
+/* Přiřadí řetězcovou konstantu do cílové proměnné. */
+static int emit_move_string(Generator *generator, const char *destination,
+                            const char *value, size_t length)
+{
+    if (!valid_variable(destination) || generator == NULL ||
+        generator->output == NULL || value == NULL || generator->failed ||
+        fprintf(generator->output, "MOVE %s ", destination) < 0) {
+        if (generator != NULL) {
+            generator->failed = 1;
+        }
+        return -1;
+    }
+    if (emit_string_operand(generator, value, length) != 0 ||
+        fputc('\n', generator->output) == EOF) {
+        generator->failed = 1;
+        return -1;
+    }
+    return 0;
+}
+
+/* Zapíše instrukci s cílem a dvěma operandy. */
 static int emit_binary_instruction(Generator *generator, const char *opcode,
                                    const char *destination, const char *left,
                                    const char *right)
@@ -209,6 +275,7 @@ static int emit_binary_instruction(Generator *generator, const char *opcode,
                       right);
 }
 
+/* Zapíše instrukci s cílem a jedním operandem. */
 static int emit_unary_instruction(Generator *generator, const char *opcode,
                                   const char *destination, const char *source)
 {
@@ -219,6 +286,7 @@ static int emit_unary_instruction(Generator *generator, const char *opcode,
     return write_line(generator, "%s %s %s", opcode, destination, source);
 }
 
+/* Zapíše instrukci pracující s návěštím. */
 static int emit_jump_instruction(Generator *generator, const char *opcode,
                                  const char *label)
 {
@@ -228,6 +296,7 @@ static int emit_jump_instruction(Generator *generator, const char *opcode,
     return write_line(generator, "%s %s", opcode, label);
 }
 
+/* Zapíše podmíněný skok se dvěma operandy. */
 static int emit_conditional_jump(Generator *generator, const char *opcode,
                                  const char *label, const char *left,
                                  const char *right)
@@ -239,6 +308,7 @@ static int emit_conditional_jump(Generator *generator, const char *opcode,
     return write_line(generator, "%s %s %s %s", opcode, label, left, right);
 }
 
+/* Inicializuje stav generátoru a nastaví výstupní soubor. */
 int generator_init(Generator *generator, FILE *output)
 {
     if (generator == NULL || output == NULL) {
@@ -247,15 +317,36 @@ int generator_init(Generator *generator, FILE *output)
     generator->output = output;
     generator->label_counter = 0;
     generator->temporary_counter = 0;
+    generator->ast_temp_bindings = NULL;
+    generator->ast_temp_binding_count = 0;
+    generator->ast_temp_binding_capacity = 0;
     generator->failed = 0;
     return 0;
 }
 
+/* Uvolní pomocnou paměť a vymaže stav generátoru. */
+void generator_destroy(Generator *generator)
+{
+    if (generator == NULL) {
+        return;
+    }
+    free(generator->ast_temp_bindings);
+    generator->ast_temp_bindings = NULL;
+    generator->ast_temp_binding_count = 0;
+    generator->ast_temp_binding_capacity = 0;
+    generator->output = NULL;
+    generator->label_counter = 0;
+    generator->temporary_counter = 0;
+    generator->failed = 0;
+}
+
+/* Zapíše hlavičku cílového jazyka IFJcode26. */
 int generator_emit_header(Generator *generator)
 {
     return write_line(generator, ".IFJcode26");
 }
 
+/* Vygeneruje deklaraci proměnné ve vybraném rámci. */
 int generator_emit_defvar(Generator *generator, const char *frame,
                           const char *name)
 {
@@ -273,6 +364,1330 @@ int generator_emit_defvar(Generator *generator, const char *frame,
     return write_line(generator, "DEFVAR %s", variable);
 }
 
+/* Vygeneruje deklaraci proměnné s literálem z AST. */
+int generator_emit_ast_var_decl(Generator *generator,
+                                const AstNode *declaration)
+{
+    char destination[256];
+    char source[64];
+    int written;
+
+    if (declaration == NULL || declaration->kind != AST_VAR_DECL ||
+        declaration->as.var_decl.name == NULL ||
+        declaration->as.var_decl.initializer == NULL) {
+        return -1;
+    }
+
+    written = snprintf(destination, sizeof(destination), "LF@%s",
+                       declaration->as.var_decl.name);
+    if (written < 0 || (size_t)written >= sizeof(destination)) {
+        return -1;
+    }
+
+    switch (declaration->as.var_decl.declared_type) {
+    case TYPE_INT:
+        if (declaration->as.var_decl.initializer->kind != AST_INT ||
+            generator_format_int_literal(
+                source, sizeof(source),
+                (long long)declaration->as.var_decl.initializer->as.int_literal) !=
+                0) {
+            return -1;
+        }
+        break;
+    case TYPE_DOUBLE:
+        if (declaration->as.var_decl.initializer->kind != AST_DOUBLE ||
+            generator_format_float_literal(
+                source, sizeof(source),
+                declaration->as.var_decl.initializer->as.double_literal) != 0) {
+            return -1;
+        }
+        break;
+    case TYPE_STRING:
+        if (declaration->as.var_decl.initializer->kind != AST_STRING ||
+            declaration->as.var_decl.initializer->as.string_literal.data ==
+                NULL) {
+            return -1;
+        }
+        break;
+    default:
+        return -1;
+    }
+
+    if (generator_emit_defvar(generator, "LF", declaration->as.var_decl.name) !=
+        0) {
+        return -1;
+    }
+    if (declaration->as.var_decl.declared_type == TYPE_STRING) {
+        return emit_move_string(
+            generator, destination,
+            declaration->as.var_decl.initializer->as.string_literal.data,
+            declaration->as.var_decl.initializer->as.string_literal.length);
+    }
+    return generator_emit_move(generator, destination, source);
+}
+
+/* Vygeneruje deklaraci celočíselné proměnné z AST. */
+int generator_emit_ast_int_var_decl(Generator *generator,
+                                    const AstNode *declaration)
+{
+    if (declaration == NULL || declaration->kind != AST_VAR_DECL ||
+        declaration->as.var_decl.declared_type != TYPE_INT) {
+        return -1;
+    }
+    return generator_emit_ast_var_decl(generator, declaration);
+}
+
+/* Vygeneruje přiřazení literálu do existující proměnné. */
+int generator_emit_ast_assignment(Generator *generator,
+                                  const AstNode *assignment)
+{
+    char destination[256];
+    char source[64];
+    const AstNode *value;
+    int written;
+
+    if (assignment == NULL || assignment->kind != AST_ASSIGNMENT ||
+        assignment->as.assignment.name == NULL ||
+        assignment->as.assignment.value == NULL) {
+        return -1;
+    }
+
+    value = assignment->as.assignment.value;
+    written = snprintf(destination, sizeof(destination), "LF@%s",
+                       assignment->as.assignment.name);
+    if (written < 0 || (size_t)written >= sizeof(destination)) {
+        return -1;
+    }
+
+    switch (value->kind) {
+    case AST_INT:
+        if (generator_format_int_literal(source, sizeof(source),
+                                         (long long)value->as.int_literal) != 0) {
+            return -1;
+        }
+        return generator_emit_move(generator, destination, source);
+    case AST_DOUBLE:
+        if (generator_format_float_literal(source, sizeof(source),
+                                           value->as.double_literal) != 0) {
+            return -1;
+        }
+        return generator_emit_move(generator, destination, source);
+    case AST_STRING:
+        if (value->as.string_literal.data == NULL) {
+            return -1;
+        }
+        return emit_move_string(generator, destination,
+                                value->as.string_literal.data,
+                                value->as.string_literal.length);
+    default:
+        return -1;
+    }
+}
+
+/* Převede celočíselný literál nebo identifikátor na operand. */
+static int format_ast_int_operand(const AstNode *operand, char *buffer,
+                                  size_t buffer_size)
+{
+    int written;
+
+    if (operand == NULL || buffer == NULL || buffer_size == 0) {
+        return -1;
+    }
+    if (operand->kind == AST_INT) {
+        return generator_format_int_literal(
+            buffer, buffer_size, (long long)operand->as.int_literal);
+    }
+    if (operand->kind != AST_IDENTIFIER || operand->as.identifier == NULL) {
+        return -1;
+    }
+
+    written = snprintf(buffer, buffer_size, "LF@%s", operand->as.identifier);
+    if (written < 0 || (size_t)written >= buffer_size ||
+        !valid_variable(buffer)) {
+        return -1;
+    }
+    return 0;
+}
+
+/* Vyhledá pomocnou proměnnou přiřazenou k uzlu AST. */
+static AstTempBinding *find_ast_temp_binding(Generator *generator,
+                                             const AstNode *expression)
+{
+    AstTempBinding *bindings;
+    size_t i;
+
+    if (generator == NULL || expression == NULL) {
+        return NULL;
+    }
+    bindings = (AstTempBinding *)generator->ast_temp_bindings;
+    for (i = 0; i < generator->ast_temp_binding_count; ++i) {
+        if (bindings[i].expression == expression) {
+            return &bindings[i];
+        }
+    }
+    return NULL;
+}
+
+/* Ověří podporované operace celočíselného výrazu. */
+static int validate_ast_int_expression(const AstNode *expression)
+{
+    if (expression == NULL) {
+        return -1;
+    }
+
+    switch (expression->kind) {
+    case AST_INT:
+        return 0;
+    case AST_IDENTIFIER: {
+        char operand[256];
+
+        return format_ast_int_operand(expression, operand, sizeof(operand));
+    }
+    case AST_BINARY:
+        if (expression->as.binary.op != AST_OP_ADD &&
+            expression->as.binary.op != AST_OP_SUBTRACT &&
+            expression->as.binary.op != AST_OP_MULTIPLY &&
+            expression->as.binary.op != AST_OP_DIVIDE) {
+            return -1;
+        }
+        return validate_ast_int_expression(expression->as.binary.left) == 0 &&
+               validate_ast_int_expression(expression->as.binary.right) == 0
+                   ? 0
+                   : -1;
+    default:
+        return -1;
+    }
+}
+
+/* Zvětší kapacitu pole pomocných proměnných podle potřeby. */
+static int reserve_ast_temp_bindings(Generator *generator, size_t required)
+{
+    AstTempBinding *bindings;
+    size_t capacity;
+
+    if (required <= generator->ast_temp_binding_capacity) {
+        return 0;
+    }
+
+    capacity = generator->ast_temp_binding_capacity == 0
+                   ? 4
+                   : generator->ast_temp_binding_capacity;
+    while (capacity < required) {
+        if (capacity > SIZE_MAX / 2) {
+            capacity = required;
+            break;
+        }
+        capacity *= 2;
+    }
+    if (capacity < required || capacity > SIZE_MAX / sizeof(AstTempBinding)) {
+        return -1;
+    }
+
+    bindings = realloc(generator->ast_temp_bindings,
+                       capacity * sizeof(AstTempBinding));
+    if (bindings == NULL) {
+        return -1;
+    }
+    generator->ast_temp_bindings = bindings;
+    generator->ast_temp_binding_capacity = capacity;
+    return 0;
+}
+
+/* Spočítá vnořené binární výrazy vyžadující pomocné proměnné. */
+static int count_nested_ast_binary(const AstNode *expression, size_t *count)
+{
+    if (expression->kind != AST_BINARY) {
+        return 0;
+    }
+    if (expression->as.binary.left->kind == AST_BINARY) {
+        if (*count == SIZE_MAX) {
+            return -1;
+        }
+        ++*count;
+    }
+    if (expression->as.binary.right->kind == AST_BINARY) {
+        if (*count == SIZE_MAX) {
+            return -1;
+        }
+        ++*count;
+    }
+    return count_nested_ast_binary(expression->as.binary.left, count) == 0 &&
+                   count_nested_ast_binary(expression->as.binary.right, count) ==
+                       0
+               ? 0
+               : -1;
+}
+
+/* Připraví pomocné proměnné pro vnořený celočíselný výraz. */
+static int prepare_ast_int_expression(Generator *generator,
+                                      const AstNode *expression,
+                                      int nested)
+{
+    char temporary[64];
+    char operand[256];
+    AstTempBinding *bindings;
+    AstTempBinding *binding;
+    int written;
+
+    if (expression->kind != AST_BINARY) {
+        return 0;
+    }
+    if (prepare_ast_int_expression(generator, expression->as.binary.left, 1) !=
+            0 ||
+        prepare_ast_int_expression(generator, expression->as.binary.right, 1) !=
+            0) {
+        return -1;
+    }
+    if (!nested || find_ast_temp_binding(generator, expression) != NULL) {
+        return 0;
+    }
+    if (generator_make_temporary(generator, temporary, sizeof(temporary)) != 0) {
+        return -1;
+    }
+    written = snprintf(operand, sizeof(operand), "LF@%s", temporary);
+    if (written < 0 || (size_t)written >= sizeof(operand) ||
+        !valid_variable(operand) ||
+        generator_emit_defvar(generator, "LF", temporary) != 0) {
+        return -1;
+    }
+
+    bindings = (AstTempBinding *)generator->ast_temp_bindings;
+    binding = &bindings[generator->ast_temp_binding_count++];
+    binding->expression = expression;
+    binding->resolver = NULL;
+    binding->resolver_context = NULL;
+    binding->left_type = TYPE_UNKNOWN;
+    binding->right_type = TYPE_UNKNOWN;
+    binding->left_operand[0] = '\0';
+    binding->right_operand[0] = '\0';
+    binding->has_numeric_types = 0;
+    binding->numeric_temp_role = AST_NUMERIC_TEMP_NONE;
+    binding->result_type = TYPE_UNKNOWN;
+    memcpy(binding->operand, operand, (size_t)written + 1);
+    return 0;
+}
+
+/* Připraví deklarace pomocných proměnných pro celočíselný výraz. */
+int generator_prepare_ast_int_binary_expr(Generator *generator,
+                                          const AstNode *expression)
+{
+    size_t nested_count = 0;
+    size_t required;
+
+    if (generator == NULL || generator->output == NULL || generator->failed ||
+        expression == NULL || expression->kind != AST_BINARY ||
+        validate_ast_int_expression(expression) != 0) {
+        return -1;
+    }
+    if (count_nested_ast_binary(expression, &nested_count) != 0 ||
+        nested_count > SIZE_MAX - generator->ast_temp_binding_count) {
+        return -1;
+    }
+    required = generator->ast_temp_binding_count + nested_count;
+    if (reserve_ast_temp_bindings(generator, required) != 0) {
+        return -1;
+    }
+    return prepare_ast_int_expression(generator, expression, 0);
+}
+
+/* Ověří připravenost pomocných proměnných pro výraz. */
+static int ast_int_expression_is_prepared(Generator *generator,
+                                          const AstNode *expression,
+                                          int nested)
+{
+    if (expression->kind != AST_BINARY) {
+        return 0;
+    }
+    if (nested && find_ast_temp_binding(generator, expression) == NULL) {
+        return -1;
+    }
+    return ast_int_expression_is_prepared(generator, expression->as.binary.left,
+                                           1) == 0 &&
+                   ast_int_expression_is_prepared(
+                       generator, expression->as.binary.right, 1) == 0
+               ? 0
+               : -1;
+}
+
+/* Rekurzivně vygeneruje celočíselný výraz z AST. */
+static int emit_ast_int_expression(Generator *generator,
+                                   const AstNode *expression,
+                                   const char *destination,
+                                   int nested)
+{
+    char left[256];
+    char right[256];
+    const char *target = destination;
+    AstTempBinding *binding;
+    int result;
+
+    if (expression->kind != AST_BINARY) {
+        return -1;
+    }
+    if (nested) {
+        binding = find_ast_temp_binding(generator, expression);
+        if (binding == NULL) {
+            return -1;
+        }
+        target = binding->operand;
+    }
+
+    if (expression->as.binary.left->kind == AST_BINARY) {
+        result = emit_ast_int_expression(generator,
+                                         expression->as.binary.left, NULL, 1);
+        if (result != 0) {
+            return -1;
+        }
+        binding = find_ast_temp_binding(generator, expression->as.binary.left);
+        if (binding == NULL || snprintf(left, sizeof(left), "%s",
+                                        binding->operand) < 0) {
+            return -1;
+        }
+    } else if (format_ast_int_operand(expression->as.binary.left, left,
+                                      sizeof(left)) != 0) {
+        return -1;
+    }
+
+    if (expression->as.binary.right->kind == AST_BINARY) {
+        result = emit_ast_int_expression(generator,
+                                         expression->as.binary.right, NULL, 1);
+        if (result != 0) {
+            return -1;
+        }
+        binding = find_ast_temp_binding(generator, expression->as.binary.right);
+        if (binding == NULL || snprintf(right, sizeof(right), "%s",
+                                        binding->operand) < 0) {
+            return -1;
+        }
+    } else if (format_ast_int_operand(expression->as.binary.right, right,
+                                      sizeof(right)) != 0) {
+        return -1;
+    }
+
+    switch (expression->as.binary.op) {
+    case AST_OP_ADD:
+        return generator_emit_add(generator, target, left, right);
+    case AST_OP_SUBTRACT:
+        return generator_emit_sub(generator, target, left, right);
+    case AST_OP_MULTIPLY:
+        return generator_emit_mul(generator, target, left, right);
+    case AST_OP_DIVIDE:
+        return generator_emit_idiv(generator, target, left, right);
+    default:
+        return -1;
+    }
+}
+
+/* Vygeneruje připravený celočíselný binární výraz. */
+int generator_emit_ast_int_binary_expr(Generator *generator,
+                                       const AstNode *expression,
+                                       const char *destination)
+{
+    if (generator == NULL || generator->output == NULL || generator->failed ||
+        expression == NULL || expression->kind != AST_BINARY ||
+        !valid_variable(destination) ||
+        validate_ast_int_expression(expression) != 0 ||
+        ast_int_expression_is_prepared(generator, expression, 0) != 0) {
+        return -1;
+    }
+    return emit_ast_int_expression(generator, expression, destination, 0);
+}
+
+/* Převede desetinný literál na operand IFJcode26. */
+static int format_ast_double_operand(const AstNode *operand, char *buffer,
+                                     size_t buffer_size)
+{
+    if (operand == NULL || operand->kind != AST_DOUBLE) {
+        return -1;
+    }
+    return generator_format_float_literal(buffer, buffer_size,
+                                          operand->as.double_literal);
+}
+
+/* Vygeneruje jednoduchý binární výraz typu Double. */
+int generator_emit_ast_double_binary_expr(Generator *generator,
+                                          const AstNode *expression,
+                                          const char *destination)
+{
+    char left[64];
+    char right[64];
+
+    if (generator == NULL || generator->output == NULL || generator->failed ||
+        expression == NULL || expression->kind != AST_BINARY ||
+        expression->as.binary.left == NULL ||
+        expression->as.binary.right == NULL ||
+        !valid_variable(destination) ||
+        format_ast_double_operand(expression->as.binary.left, left,
+                                  sizeof(left)) != 0 ||
+        format_ast_double_operand(expression->as.binary.right, right,
+                                  sizeof(right)) != 0) {
+        return -1;
+    }
+
+    switch (expression->as.binary.op) {
+    case AST_OP_ADD:
+        return generator_emit_add(generator, destination, left, right);
+    case AST_OP_SUBTRACT:
+        return generator_emit_sub(generator, destination, left, right);
+    case AST_OP_MULTIPLY:
+        return generator_emit_mul(generator, destination, left, right);
+    case AST_OP_DIVIDE:
+        return generator_emit_div(generator, destination, left, right);
+    default:
+        return -1;
+    }
+}
+
+/* Ověří, zda je uzel celočíselný nebo desetinný literál. */
+static int is_numeric_ast_literal(const AstNode *operand)
+{
+    return operand != NULL &&
+           (operand->kind == AST_INT || operand->kind == AST_DOUBLE);
+}
+
+/* Ověří podporovaný číselný výraz z literálů. */
+static int validate_ast_numeric_expression(const AstNode *expression)
+{
+    if (expression == NULL || expression->kind != AST_BINARY ||
+        (expression->as.binary.op != AST_OP_ADD &&
+         expression->as.binary.op != AST_OP_SUBTRACT &&
+         expression->as.binary.op != AST_OP_MULTIPLY &&
+         expression->as.binary.op != AST_OP_DIVIDE) ||
+        !is_numeric_ast_literal(expression->as.binary.left) ||
+        !is_numeric_ast_literal(expression->as.binary.right)) {
+        return -1;
+    }
+    return 0;
+}
+
+/* Převede číselný literál na operand IFJcode26. */
+static int format_ast_numeric_operand(const AstNode *operand, char *buffer,
+                                      size_t buffer_size)
+{
+    if (!is_numeric_ast_literal(operand) || buffer == NULL || buffer_size == 0) {
+        return -1;
+    }
+    if (operand->kind == AST_INT) {
+        return generator_format_int_literal(
+            buffer, buffer_size, (long long)operand->as.int_literal);
+    }
+    return generator_format_float_literal(buffer, buffer_size,
+                                          operand->as.double_literal);
+}
+
+/* Zjistí, zda má výraz operandy rozdílných číselných typů. */
+static int ast_numeric_expression_is_mixed(const AstNode *expression)
+{
+    return expression->as.binary.left->kind !=
+           expression->as.binary.right->kind;
+}
+
+/* Připraví konverzní proměnnou pro smíšený číselný výraz. */
+int generator_prepare_ast_numeric_expr(Generator *generator,
+                                       const AstNode *expression)
+{
+    AstTempBinding *bindings;
+    AstTempBinding *binding;
+    char temporary[64];
+    char operand[256];
+    int written;
+
+    if (generator == NULL || generator->output == NULL || generator->failed ||
+        validate_ast_numeric_expression(expression) != 0) {
+        return -1;
+    }
+    if (!ast_numeric_expression_is_mixed(expression)) {
+        return 0;
+    }
+    if (find_ast_temp_binding(generator, expression) != NULL) {
+        return 0;
+    }
+    if (reserve_ast_temp_bindings(
+            generator, generator->ast_temp_binding_count + 1) != 0 ||
+        generator_make_temporary(generator, temporary, sizeof(temporary)) != 0) {
+        return -1;
+    }
+    written = snprintf(operand, sizeof(operand), "LF@%s", temporary);
+    if (written < 0 || (size_t)written >= sizeof(operand) ||
+        !valid_variable(operand) ||
+        generator_emit_defvar(generator, "LF", temporary) != 0) {
+        return -1;
+    }
+
+    bindings = (AstTempBinding *)generator->ast_temp_bindings;
+    binding = &bindings[generator->ast_temp_binding_count++];
+    binding->expression = expression;
+    binding->resolver = NULL;
+    binding->resolver_context = NULL;
+    binding->left_type = TYPE_UNKNOWN;
+    binding->right_type = TYPE_UNKNOWN;
+    binding->left_operand[0] = '\0';
+    binding->right_operand[0] = '\0';
+    binding->has_numeric_types = 0;
+    binding->numeric_temp_role = AST_NUMERIC_TEMP_NONE;
+    binding->result_type = TYPE_UNKNOWN;
+    memcpy(binding->operand, operand, (size_t)written + 1);
+    return 0;
+}
+
+/* Vygeneruje číselný výraz včetně potřebné konverze. */
+int generator_emit_ast_numeric_expr(Generator *generator,
+                                    const AstNode *expression,
+                                    const char *destination)
+{
+    char left[256];
+    char right[256];
+    const char *left_operand = left;
+    const char *right_operand = right;
+    AstTempBinding *binding;
+    int mixed;
+    int left_is_int;
+
+    if (generator == NULL || generator->output == NULL || generator->failed ||
+        !valid_variable(destination) ||
+        validate_ast_numeric_expression(expression) != 0) {
+        return -1;
+    }
+
+    mixed = ast_numeric_expression_is_mixed(expression);
+    binding = mixed ? find_ast_temp_binding(generator, expression) : NULL;
+    if (mixed && binding == NULL) {
+        return -1;
+    }
+    if (format_ast_numeric_operand(expression->as.binary.left, left,
+                                   sizeof(left)) != 0 ||
+        format_ast_numeric_operand(expression->as.binary.right, right,
+                                   sizeof(right)) != 0) {
+        return -1;
+    }
+
+    if (!mixed) {
+        if (expression->as.binary.left->kind == AST_INT) {
+            switch (expression->as.binary.op) {
+            case AST_OP_ADD:
+                return generator_emit_add(generator, destination, left, right);
+            case AST_OP_SUBTRACT:
+                return generator_emit_sub(generator, destination, left, right);
+            case AST_OP_MULTIPLY:
+                return generator_emit_mul(generator, destination, left, right);
+            case AST_OP_DIVIDE:
+                return generator_emit_idiv(generator, destination, left, right);
+            default:
+                return -1;
+            }
+        }
+        switch (expression->as.binary.op) {
+        case AST_OP_ADD:
+            return generator_emit_add(generator, destination, left, right);
+        case AST_OP_SUBTRACT:
+            return generator_emit_sub(generator, destination, left, right);
+        case AST_OP_MULTIPLY:
+            return generator_emit_mul(generator, destination, left, right);
+        case AST_OP_DIVIDE:
+            return generator_emit_div(generator, destination, left, right);
+        default:
+            return -1;
+        }
+    }
+
+    left_is_int = expression->as.binary.left->kind == AST_INT;
+    if (left_is_int) {
+        if (generator_emit_int2float(generator, binding->operand, left) != 0) {
+            return -1;
+        }
+        left_operand = binding->operand;
+    } else {
+        if (generator_emit_int2float(generator, binding->operand, right) != 0) {
+            return -1;
+        }
+        right_operand = binding->operand;
+    }
+
+    switch (expression->as.binary.op) {
+    case AST_OP_ADD:
+        return generator_emit_add(generator, destination, left_operand,
+                                   right_operand);
+    case AST_OP_SUBTRACT:
+        return generator_emit_sub(generator, destination, left_operand,
+                                  right_operand);
+    case AST_OP_MULTIPLY:
+        return generator_emit_mul(generator, destination, left_operand,
+                                  right_operand);
+    case AST_OP_DIVIDE:
+        return generator_emit_div(generator, destination, left_operand,
+                                  right_operand);
+    default:
+        return -1;
+    }
+}
+
+/* Převede řetězcový literál na operand IFJcode26. */
+static int format_ast_string_operand(
+    const AstNode *operand, char *buffer, size_t buffer_size)
+{
+    size_t i;
+    size_t position = 0;
+
+    if (operand == NULL || operand->kind != AST_STRING ||
+        operand->as.string_literal.data == NULL ||
+        buffer == NULL || buffer_size < sizeof("string@")) {
+        return -1;
+    }
+
+    memcpy(buffer, "string@", sizeof("string@") - 1);
+    position = sizeof("string@") - 1;
+
+    for (i = 0; i < operand->as.string_literal.length; ++i) {
+        unsigned char c =
+            (unsigned char)operand->as.string_literal.data[i];
+
+        if (c > 127) {
+            return -1;
+        }
+
+        if (c <= 32 || c == '#' || c == '\\') {
+            if (buffer_size - position <= 4) {
+                return -1;
+            }
+
+            buffer[position++] = '\\';
+            buffer[position++] = (char)('0' + c / 100);
+            buffer[position++] = (char)('0' + (c / 10) % 10);
+            buffer[position++] = (char)('0' + c % 10);
+        } else {
+            if (buffer_size - position <= 1) {
+                return -1;
+            }
+
+            buffer[position++] = (char)c;
+        }
+    }
+
+    buffer[position] = '\0';
+    return 0;
+}
+
+/* Získá operand řetězcové proměnné pomocí resolveru. */
+static int resolve_string_identifier(
+    const AstNode *operand,
+    const GeneratorTypeResolver *resolver,
+    char *buffer, size_t buffer_size)
+{
+    DataType type;
+
+    if (operand == NULL ||
+        operand->kind != AST_IDENTIFIER ||
+        operand->as.identifier == NULL ||
+        resolver == NULL ||
+        resolver->resolve == NULL ||
+        buffer == NULL ||
+        buffer_size == 0) {
+        return -1;
+    }
+
+    if (resolver->resolve(
+            resolver->context,
+            operand->as.identifier,
+            &type,
+            buffer,
+            buffer_size) != 0) {
+        return -1;
+    }
+
+    if (type != TYPE_STRING || !valid_variable(buffer)) {
+        return -1;
+    }
+
+    return 0;
+}
+
+/* Získá typ a operand číselné hodnoty nebo identifikátoru. */
+static int resolve_numeric_operand(const AstNode *operand,
+                                   const GeneratorTypeResolver *resolver,
+                                   char *buffer, size_t buffer_size,
+                                   DataType *type)
+{
+    int result;
+
+    if (operand == NULL || buffer == NULL || buffer_size == 0 || type == NULL) {
+        return -1;
+    }
+    if (operand->kind == AST_INT) {
+        *type = TYPE_INT;
+        return generator_format_int_literal(
+            buffer, buffer_size, (long long)operand->as.int_literal);
+    }
+    if (operand->kind == AST_DOUBLE) {
+        *type = TYPE_DOUBLE;
+        return generator_format_float_literal(buffer, buffer_size,
+                                              operand->as.double_literal);
+    }
+    if (operand->kind != AST_IDENTIFIER || operand->as.identifier == NULL ||
+        resolver == NULL || resolver->resolve == NULL) {
+        return -1;
+    }
+
+    result = resolver->resolve(resolver->context, operand->as.identifier,
+                               type, buffer, buffer_size);
+    if (result != 0 || (*type != TYPE_INT && *type != TYPE_DOUBLE) ||
+        !valid_symbol(buffer)) {
+        return -1;
+    }
+    return 0;
+}
+
+/* Vyhledá připravenou pomocnou proměnnou podle výrazu a účelu. */
+static AstTempBinding *find_ast_numeric_temp(
+    Generator *generator, const AstNode *expression,
+    const GeneratorTypeResolver *resolver, int role)
+{
+    AstTempBinding *bindings;
+    GeneratorResolveIdentifier callback = resolver == NULL
+                                               ? NULL
+                                               : resolver->resolve;
+    void *context = resolver == NULL ? NULL : resolver->context;
+    size_t i;
+
+    if (generator == NULL || expression == NULL) {
+        return NULL;
+    }
+    bindings = (AstTempBinding *)generator->ast_temp_bindings;
+    for (i = 0; i < generator->ast_temp_binding_count; ++i) {
+        if (bindings[i].expression == expression &&
+            bindings[i].resolver == callback &&
+            bindings[i].resolver_context == context &&
+            bindings[i].has_numeric_types &&
+            bindings[i].numeric_temp_role == role) {
+            return &bindings[i];
+        }
+    }
+    return NULL;
+}
+
+/* Vytvoří a uloží novou pomocnou číselnou proměnnou. */
+static int add_ast_numeric_temp(
+    Generator *generator, const AstNode *expression,
+    const GeneratorTypeResolver *resolver, int role, DataType result_type)
+{
+    AstTempBinding *bindings;
+    AstTempBinding *binding;
+    char temporary[64];
+    char operand[256];
+    int written;
+
+    if (generator == NULL || expression == NULL ||
+        generator->ast_temp_binding_count >=
+            generator->ast_temp_binding_capacity ||
+        generator_make_temporary(generator, temporary, sizeof(temporary)) != 0) {
+        return -1;
+    }
+    written = snprintf(operand, sizeof(operand), "LF@%s", temporary);
+    if (written < 0 || (size_t)written >= sizeof(operand) ||
+        !valid_variable(operand) ||
+        generator_emit_defvar(generator, "LF", temporary) != 0) {
+        return -1;
+    }
+
+    bindings = (AstTempBinding *)generator->ast_temp_bindings;
+    binding = &bindings[generator->ast_temp_binding_count++];
+    binding->expression = expression;
+    binding->resolver = resolver == NULL ? NULL : resolver->resolve;
+    binding->resolver_context = resolver == NULL ? NULL : resolver->context;
+    binding->left_type = TYPE_UNKNOWN;
+    binding->right_type = TYPE_UNKNOWN;
+    binding->left_operand[0] = '\0';
+    binding->right_operand[0] = '\0';
+    binding->has_numeric_types = 1;
+    binding->numeric_temp_role = role;
+    binding->result_type = result_type;
+    memcpy(binding->operand, operand, (size_t)written + 1);
+    return 0;
+}
+
+/* Ověří podporovaný aritmetický operátor. */
+static int numeric_operator_is_supported(AstOperator op)
+{
+    return op == AST_OP_ADD || op == AST_OP_SUBTRACT ||
+           op == AST_OP_MULTIPLY || op == AST_OP_DIVIDE;
+}
+
+/* Určí výsledný typ číselné operace. */
+static DataType numeric_expression_result_type(DataType left_type,
+                                               DataType right_type)
+{
+    return left_type == TYPE_DOUBLE || right_type == TYPE_DOUBLE
+               ? TYPE_DOUBLE
+               : TYPE_INT;
+}
+
+/* Bezpečně zvýší počet potřebných pomocných proměnných. */
+static int increment_numeric_requirement(size_t *count)
+{
+    if (count == NULL || *count == SIZE_MAX) {
+        return -1;
+    }
+    ++*count;
+    return 0;
+}
+
+/* Spočítá pomocné proměnné potřebné pro číselný výraz. */
+static int count_numeric_requirements(
+    Generator *generator, const AstNode *expression,
+    const GeneratorTypeResolver *resolver, int root, size_t *count,
+    DataType *result_type)
+{
+    char left_operand[256];
+    DataType left_type;
+    DataType right_type;
+    DataType current_type;
+
+    if (expression == NULL || count == NULL || result_type == NULL) {
+        return -1;
+    }
+    if (expression->kind != AST_BINARY) {
+        if (resolve_numeric_operand(expression, resolver, left_operand,
+                                    sizeof(left_operand), result_type) != 0) {
+            return -1;
+        }
+        return 0;
+    }
+    if (!numeric_operator_is_supported(expression->as.binary.op) ||
+        count_numeric_requirements(generator, expression->as.binary.left,
+                                   resolver, 0, count, &left_type) != 0 ||
+        count_numeric_requirements(generator, expression->as.binary.right,
+                                   resolver, 0, count, &right_type) != 0) {
+        return -1;
+    }
+
+    current_type = numeric_expression_result_type(left_type, right_type);
+    if (!root && find_ast_numeric_temp(
+                     generator, expression, resolver,
+                     AST_NUMERIC_TEMP_RESULT) == NULL &&
+        increment_numeric_requirement(count) != 0) {
+        return -1;
+    }
+    if (left_type != right_type &&
+        find_ast_numeric_temp(generator, expression, resolver,
+                              AST_NUMERIC_TEMP_CONVERSION) == NULL &&
+        increment_numeric_requirement(count) != 0) {
+        return -1;
+    }
+    *result_type = current_type;
+    return 0;
+}
+
+/* Rekurzivně připraví proměnné pro číselné podvýrazy. */
+static int prepare_numeric_node(
+    Generator *generator, const AstNode *expression,
+    const GeneratorTypeResolver *resolver, int root, DataType *result_type)
+{
+    char left_operand[256];
+    DataType left_type;
+    DataType right_type;
+    DataType current_type;
+
+    if (expression->kind != AST_BINARY) {
+        return resolve_numeric_operand(expression, resolver, left_operand,
+                                       sizeof(left_operand), result_type);
+    }
+    if (prepare_numeric_node(generator, expression->as.binary.left, resolver, 0,
+                             &left_type) != 0 ||
+        prepare_numeric_node(generator, expression->as.binary.right, resolver, 0,
+                             &right_type) != 0) {
+        return -1;
+    }
+    current_type = numeric_expression_result_type(left_type, right_type);
+    if (!root && find_ast_numeric_temp(
+                     generator, expression, resolver,
+                     AST_NUMERIC_TEMP_RESULT) == NULL &&
+        add_ast_numeric_temp(generator, expression, resolver,
+                             AST_NUMERIC_TEMP_RESULT, current_type) != 0) {
+        return -1;
+    }
+    if (left_type != right_type &&
+        find_ast_numeric_temp(generator, expression, resolver,
+                              AST_NUMERIC_TEMP_CONVERSION) == NULL &&
+        add_ast_numeric_temp(generator, expression, resolver,
+                             AST_NUMERIC_TEMP_CONVERSION, current_type) != 0) {
+        return -1;
+    }
+    *result_type = current_type;
+    return 0;
+}
+
+/* Připraví číselný výraz s podporou identifikátorů. */
+int generator_prepare_ast_numeric_expr_with_resolver(
+    Generator *generator, const AstNode *expression,
+    const GeneratorTypeResolver *resolver)
+{
+    size_t required = 0;
+    size_t total;
+    DataType result_type;
+
+    if (generator == NULL || generator->output == NULL || generator->failed ||
+        count_numeric_requirements(generator, expression, resolver, 1,
+                                   &required, &result_type) != 0 ||
+        required > SIZE_MAX - generator->ast_temp_binding_count) {
+        return -1;
+    }
+    total = generator->ast_temp_binding_count + required;
+    if (reserve_ast_temp_bindings(generator, total) != 0 ||
+        prepare_numeric_node(generator, expression, resolver, 1,
+                             &result_type) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+/* Ověří připravenost všech pomocných číselných proměnných. */
+static int validate_numeric_prepared(
+    Generator *generator, const AstNode *expression,
+    const GeneratorTypeResolver *resolver, int root, DataType *result_type)
+{
+    char operand[256];
+    DataType left_type;
+    DataType right_type;
+
+    if (expression == NULL || result_type == NULL) {
+        return -1;
+    }
+    if (expression->kind != AST_BINARY) {
+        return resolve_numeric_operand(expression, resolver, operand,
+                                       sizeof(operand), result_type);
+    }
+    if (!numeric_operator_is_supported(expression->as.binary.op) ||
+        validate_numeric_prepared(generator, expression->as.binary.left,
+                                  resolver, 0, &left_type) != 0 ||
+        validate_numeric_prepared(generator, expression->as.binary.right,
+                                  resolver, 0, &right_type) != 0) {
+        return -1;
+    }
+    if (!root && find_ast_numeric_temp(
+                     generator, expression, resolver,
+                     AST_NUMERIC_TEMP_RESULT) == NULL) {
+        return -1;
+    }
+    if (left_type != right_type &&
+        find_ast_numeric_temp(generator, expression, resolver,
+                              AST_NUMERIC_TEMP_CONVERSION) == NULL) {
+        return -1;
+    }
+    *result_type = numeric_expression_result_type(left_type, right_type);
+    return 0;
+}
+
+/* Rekurzivně vygeneruje číselný výraz a typové konverze. */
+static int emit_numeric_node(
+    Generator *generator, const AstNode *expression,
+    const char *destination, const GeneratorTypeResolver *resolver, int root,
+    DataType *result_type)
+{
+    AstTempBinding *result_binding;
+    AstTempBinding *conversion_binding;
+    char left_operand[256];
+    char right_operand[256];
+    DataType left_type;
+    DataType right_type;
+    const char *left;
+    const char *right;
+    const char *target = destination;
+
+    if (expression->kind != AST_BINARY) {
+        return resolve_numeric_operand(expression, resolver,
+                                       (char *)destination, 256,
+                                       result_type);
+    }
+    if (!root) {
+        result_binding = find_ast_numeric_temp(
+            generator, expression, resolver, AST_NUMERIC_TEMP_RESULT);
+        if (result_binding == NULL) {
+            return -1;
+        }
+        target = result_binding->operand;
+        strcpy((char *)destination, target);
+    }
+    if (emit_numeric_node(generator, expression->as.binary.left, left_operand,
+                          resolver, 0, &left_type) != 0 ||
+        emit_numeric_node(generator, expression->as.binary.right, right_operand,
+                          resolver, 0, &right_type) != 0) {
+        return -1;
+    }
+    left = left_operand;
+    right = right_operand;
+    if (left_type != right_type) {
+        conversion_binding = find_ast_numeric_temp(
+            generator, expression, resolver, AST_NUMERIC_TEMP_CONVERSION);
+        if (conversion_binding == NULL) {
+            return -1;
+        }
+        if (left_type == TYPE_INT) {
+            if (generator_emit_int2float(generator, conversion_binding->operand,
+                                         left) != 0) {
+                return -1;
+            }
+            left = conversion_binding->operand;
+        } else {
+            if (generator_emit_int2float(generator, conversion_binding->operand,
+                                         right) != 0) {
+                return -1;
+            }
+            right = conversion_binding->operand;
+        }
+    }
+    *result_type = numeric_expression_result_type(left_type, right_type);
+    if (left_type == TYPE_INT && right_type == TYPE_INT) {
+        switch (expression->as.binary.op) {
+        case AST_OP_ADD:
+            return generator_emit_add(generator, target, left, right);
+        case AST_OP_SUBTRACT:
+            return generator_emit_sub(generator, target, left, right);
+        case AST_OP_MULTIPLY:
+            return generator_emit_mul(generator, target, left, right);
+        case AST_OP_DIVIDE:
+            return generator_emit_idiv(generator, target, left, right);
+        default:
+            return -1;
+        }
+    }
+    switch (expression->as.binary.op) {
+    case AST_OP_ADD:
+        return generator_emit_add(generator, target, left, right);
+    case AST_OP_SUBTRACT:
+        return generator_emit_sub(generator, target, left, right);
+    case AST_OP_MULTIPLY:
+        return generator_emit_mul(generator, target, left, right);
+    case AST_OP_DIVIDE:
+        return generator_emit_div(generator, target, left, right);
+    default:
+        return -1;
+    }
+}
+
+/* Vygeneruje připravený číselný výraz pomocí resolveru. */
+int generator_emit_ast_numeric_expr_with_resolver(
+    Generator *generator, const AstNode *expression, const char *destination,
+    const GeneratorTypeResolver *resolver)
+{
+    DataType result_type;
+
+    if (generator == NULL || generator->output == NULL || generator->failed ||
+        expression == NULL || !valid_variable(destination) ||
+        validate_numeric_prepared(generator, expression, resolver, 1,
+                                  &result_type) != 0) {
+        return -1;
+    }
+
+    if (expression->kind != AST_BINARY) {
+        char operand[256];
+
+        if (resolve_numeric_operand(expression, resolver, operand,
+                                    sizeof(operand), &result_type) != 0) {
+            return -1;
+        }
+
+        return generator_emit_move(generator, destination, operand);
+    }
+
+    return emit_numeric_node(generator, expression, destination, resolver, 1,
+                             &result_type);
+}
+
+/* Připraví pomocné proměnné pro porovnání operandů. */
+int generator_prepare_ast_comparison_with_resolver(
+    Generator *generator, const AstNode *expression,
+    const GeneratorTypeResolver *resolver)
+{
+    char left[256];
+    char right[256];
+    DataType left_type;
+    DataType right_type;
+    AstOperator op;
+    size_t required = 0;
+    size_t total;
+
+    if (generator == NULL || generator->output == NULL ||
+        generator->failed || expression == NULL ||
+        expression->kind != AST_BINARY) {
+        return -1;
+    }
+
+    op = expression->as.binary.op;
+
+    if (op != AST_OP_EQUAL &&
+        op != AST_OP_NOT_EQUAL &&
+        op != AST_OP_LESS &&
+        op != AST_OP_LESS_EQUAL &&
+        op != AST_OP_GREATER &&
+        op != AST_OP_GREATER_EQUAL) {
+        return -1;
+    }
+
+    if (expression->as.binary.left != NULL &&
+        expression->as.binary.right != NULL) {
+        int left_string = 0;
+        int right_string = 0;
+
+        if (expression->as.binary.left->kind == AST_STRING) {
+            left_string = format_ast_string_operand(
+                expression->as.binary.left, left, sizeof(left)) == 0;
+        } else {
+            left_string = resolve_string_identifier(
+                expression->as.binary.left, resolver,
+                left, sizeof(left)) == 0;
+        }
+
+        if (expression->as.binary.right->kind == AST_STRING) {
+            right_string = format_ast_string_operand(
+                expression->as.binary.right, right, sizeof(right)) == 0;
+        } else {
+            right_string = resolve_string_identifier(
+                expression->as.binary.right, resolver,
+                right, sizeof(right)) == 0;
+        }
+
+        if (left_string || right_string) {
+            return left_string && right_string ? 0 : -1;
+        }
+    }
+
+        if (count_numeric_requirements(
+            generator, expression->as.binary.left, resolver, 0,
+            &required, &left_type) != 0 ||
+        count_numeric_requirements(
+            generator, expression->as.binary.right, resolver, 0,
+            &required, &right_type) != 0 ||
+        required > SIZE_MAX - generator->ast_temp_binding_count) {
+        return -1;
+    }
+
+    total = generator->ast_temp_binding_count + required;
+
+    if (reserve_ast_temp_bindings(generator, total) != 0 ||
+        prepare_numeric_node(generator, expression->as.binary.left,
+                             resolver, 0, &left_type) != 0 ||
+        prepare_numeric_node(generator, expression->as.binary.right,
+                             resolver, 0, &right_type) != 0) {
+        return -1;
+    }
+
+    if (left_type == right_type) {
+        return 0;
+    }
+
+    if (find_ast_numeric_temp(
+            generator, expression, resolver,
+            AST_NUMERIC_TEMP_CONVERSION) != NULL) {
+        return 0;
+    }
+
+    if (generator->ast_temp_binding_count == SIZE_MAX ||
+        reserve_ast_temp_bindings(
+            generator, generator->ast_temp_binding_count + 1) != 0) {
+        return -1;
+    }
+
+    return add_ast_numeric_temp(
+        generator, expression, resolver,
+        AST_NUMERIC_TEMP_CONVERSION, TYPE_BOOLEAN);
+}
+
+/* Vygeneruje porovnání hodnot s potřebnými konverzemi. */
+int generator_emit_ast_comparison_with_resolver(
+    Generator *generator, const AstNode *expression,
+    const char *destination, const GeneratorTypeResolver *resolver)
+{
+    char left[256];
+    char right[256];
+    DataType left_type;
+    DataType right_type;
+    AstOperator op;
+    AstTempBinding *conversion_binding;
+    const char *left_operand = left;
+    const char *right_operand = right;
+
+    if (generator == NULL || generator->output == NULL ||
+        generator->failed || expression == NULL ||
+        expression->kind != AST_BINARY ||
+        !valid_variable(destination)) {
+        return -1;
+    }
+
+    op = expression->as.binary.op;
+
+    if (op != AST_OP_EQUAL &&
+        op != AST_OP_NOT_EQUAL &&
+        op != AST_OP_LESS &&
+        op != AST_OP_LESS_EQUAL &&
+        op != AST_OP_GREATER &&
+        op != AST_OP_GREATER_EQUAL) {
+        return -1;
+    }
+
+            if (expression->as.binary.left != NULL &&
+        expression->as.binary.right != NULL) {
+        int left_string = 0;
+        int right_string = 0;
+
+        if (expression->as.binary.left->kind == AST_STRING) {
+            left_string = format_ast_string_operand(
+                expression->as.binary.left, left, sizeof(left)) == 0;
+        } else {
+            left_string = resolve_string_identifier(
+                expression->as.binary.left, resolver,
+                left, sizeof(left)) == 0;
+        }
+
+        if (expression->as.binary.right->kind == AST_STRING) {
+            right_string = format_ast_string_operand(
+                expression->as.binary.right, right, sizeof(right)) == 0;
+        } else {
+            right_string = resolve_string_identifier(
+                expression->as.binary.right, resolver,
+                right, sizeof(right)) == 0;
+        }
+
+        if (left_string && right_string) {
+            return generator_emit_comparison(
+                generator, op, destination, left, right);
+        }
+    }
+
+    if (emit_numeric_node(generator, expression->as.binary.left,
+                          left, resolver, 0, &left_type) != 0 ||
+        emit_numeric_node(generator, expression->as.binary.right,
+                          right, resolver, 0, &right_type) != 0) {
+        return -1;
+    }
+
+    if (left_type != right_type) {
+        conversion_binding = find_ast_numeric_temp(
+            generator, expression, resolver,
+            AST_NUMERIC_TEMP_CONVERSION);
+
+        if (conversion_binding == NULL) {
+            return -1;
+        }
+
+        if (left_type == TYPE_INT) {
+            if (generator_emit_int2float(
+                    generator, conversion_binding->operand, left) != 0) {
+                return -1;
+            }
+            left_operand = conversion_binding->operand;
+        } else {
+            if (generator_emit_int2float(
+                    generator, conversion_binding->operand, right) != 0) {
+                return -1;
+            }
+            right_operand = conversion_binding->operand;
+        }
+    }
+
+    return generator_emit_comparison(generator, op, destination,
+                                     left_operand, right_operand);
+}
+
+/* Zapíše přiřazení hodnoty instrukcí MOVE. */
 int generator_emit_move(Generator *generator, const char *destination,
                         const char *source)
 {
@@ -282,6 +1697,7 @@ int generator_emit_move(Generator *generator, const char *destination,
     return write_line(generator, "MOVE %s %s", destination, source);
 }
 
+/* Zapíše instrukci WRITE pro výpis hodnoty. */
 int generator_emit_write(Generator *generator, const char *symbol)
 {
     if (!valid_symbol(symbol)) {
@@ -290,7 +1706,7 @@ int generator_emit_write(Generator *generator, const char *symbol)
     return write_line(generator, "WRITE %s", symbol);
 }
 
-/* AI-generated: Emits READ with one of the four IFJcode26 input types. */
+/* Zapíše načtení hodnoty ze standardního vstupu. */
 int generator_emit_read(Generator *generator, const char *destination,
                         const char *type)
 {
@@ -302,13 +1718,14 @@ int generator_emit_read(Generator *generator, const char *destination,
     return write_line(generator, "READ %s %s", destination, type);
 }
 
-/* AI-generated: Emits the basic IFJcode26 string instructions. */
+/* Zapíše instrukci pro získání délky řetězce. */
 int generator_emit_strlen(Generator *generator, const char *destination,
                           const char *symbol)
 {
     return emit_unary_instruction(generator, "STRLEN", destination, symbol);
 }
 
+/* Zapíše spojení dvou řetězců. */
 int generator_emit_concat(Generator *generator, const char *destination,
                           const char *left, const char *right)
 {
@@ -316,6 +1733,7 @@ int generator_emit_concat(Generator *generator, const char *destination,
                                    right);
 }
 
+/* Zapíše získání znaku z řetězce podle indexu. */
 int generator_emit_getchar(Generator *generator, const char *destination,
                            const char *string_symbol,
                            const char *index_symbol)
@@ -324,7 +1742,7 @@ int generator_emit_getchar(Generator *generator, const char *destination,
                                    string_symbol, index_symbol);
 }
 
-/* AI-generated: Emits scalar conversion and character instructions. */
+/* Zapíše převod desetinného čísla na celé číslo. */
 int generator_emit_float2int(Generator *generator, const char *destination,
                              const char *symbol)
 {
@@ -332,12 +1750,14 @@ int generator_emit_float2int(Generator *generator, const char *destination,
                                   symbol);
 }
 
+/* Zapíše převod číselného kódu na znak. */
 int generator_emit_int2char(Generator *generator, const char *destination,
                             const char *symbol)
 {
     return emit_unary_instruction(generator, "INT2CHAR", destination, symbol);
 }
 
+/* Zapíše získání číselného kódu znaku z řetězce. */
 int generator_emit_stri2int(Generator *generator, const char *destination,
                             const char *string_symbol,
                             const char *index_symbol)
@@ -346,6 +1766,7 @@ int generator_emit_stri2int(Generator *generator, const char *destination,
                                    string_symbol, index_symbol);
 }
 
+/* Zapíše převod desetinného čísla na řetězec. */
 int generator_emit_float2str(Generator *generator, const char *destination,
                              const char *symbol)
 {
@@ -353,25 +1774,28 @@ int generator_emit_float2str(Generator *generator, const char *destination,
                                   symbol);
 }
 
+/* Zapíše převod celého čísla na řetězec. */
 int generator_emit_int2str(Generator *generator, const char *destination,
                            const char *symbol)
 {
     return emit_unary_instruction(generator, "INT2STR", destination, symbol);
 }
 
-/* AI-generated: Emits type inspection and string mutation instructions. */
+/* Zapíše instrukci pro zjištění typu hodnoty. */
 int generator_emit_type(Generator *generator, const char *destination,
                         const char *symbol)
 {
     return emit_unary_instruction(generator, "TYPE", destination, symbol);
 }
 
+/* Zapíše instrukci pro kontrolu celočíselné hodnoty. */
 int generator_emit_isint(Generator *generator, const char *destination,
                          const char *symbol)
 {
     return emit_unary_instruction(generator, "ISINT", destination, symbol);
 }
 
+/* Zapíše nahrazení znaku v řetězci. */
 int generator_emit_setchar(Generator *generator, const char *destination,
                            const char *index_symbol,
                            const char *replacement_symbol)
@@ -380,7 +1804,7 @@ int generator_emit_setchar(Generator *generator, const char *destination,
                                    index_symbol, replacement_symbol);
 }
 
-/* AI-generated: Emits the complete callable strLength builtin routine. */
+/* Vygeneruje implementaci vestavěné funkce strLength. */
 int generator_emit_builtin_strlen(Generator *generator)
 {
     if (generator_emit_label(generator, "%builtin_strLength") != 0 ||
@@ -395,7 +1819,7 @@ int generator_emit_builtin_strlen(Generator *generator)
     return 0;
 }
 
-/* AI-generated: Emits the complete callable toInt builtin routine. */
+/* Vygeneruje implementaci vestavěné funkce toInt. */
 int generator_emit_builtin_toint(Generator *generator)
 {
     if (generator_emit_label(generator, "%builtin_toInt") != 0 ||
@@ -410,7 +1834,7 @@ int generator_emit_builtin_toint(Generator *generator)
     return 0;
 }
 
-/* AI-generated: Emits the complete callable chr builtin routine. */
+/* Vygeneruje implementaci vestavěné funkce chr. */
 int generator_emit_builtin_chr(Generator *generator)
 {
     if (generator_emit_label(generator, "%builtin_chr") != 0 ||
@@ -425,7 +1849,7 @@ int generator_emit_builtin_chr(Generator *generator)
     return 0;
 }
 
-/* AI-generated: Emits a numeric input builtin with nil fallback handling. */
+/* Vygeneruje čtení číselné hodnoty s náhradní hodnotou při nil. */
 static int emit_builtin_read_numeric(Generator *generator,
                                      const char *entry_label,
                                      const char *nil_label,
@@ -455,7 +1879,7 @@ static int emit_builtin_read_numeric(Generator *generator,
     return 0;
 }
 
-/* AI-generated: Emits the complete callable readInt builtin routine. */
+/* Vygeneruje implementaci vestavěné funkce readInt. */
 int generator_emit_builtin_readint(Generator *generator)
 {
     return emit_builtin_read_numeric(
@@ -463,7 +1887,7 @@ int generator_emit_builtin_readint(Generator *generator)
         "%builtin_readInt_end", "int", "int@0");
 }
 
-/* AI-generated: Emits the complete callable readDouble builtin routine. */
+/* Vygeneruje implementaci vestavěné funkce readDouble. */
 int generator_emit_builtin_readdouble(Generator *generator)
 {
     return emit_builtin_read_numeric(
@@ -471,7 +1895,7 @@ int generator_emit_builtin_readdouble(Generator *generator)
         "%builtin_readDouble_end", "float", "float@0x0p+0");
 }
 
-/* AI-generated: Emits the complete callable ord builtin routine. */
+/* Vygeneruje implementaci vestavěné funkce ord. */
 int generator_emit_builtin_ord(Generator *generator)
 {
     if (generator_emit_label(generator, "%builtin_ord") != 0 ||
@@ -502,7 +1926,7 @@ int generator_emit_builtin_ord(Generator *generator)
     return 0;
 }
 
-/* AI-generated: Emits the complete callable subStr builtin routine. */
+/* Vygeneruje implementaci vestavěné funkce subStr. */
 int generator_emit_builtin_substr(Generator *generator)
 {
     if (generator_emit_label(generator, "%builtin_subStr") != 0 ||
@@ -558,7 +1982,7 @@ int generator_emit_builtin_substr(Generator *generator)
     return 0;
 }
 
-/* AI-generated: Emits the complete callable readLine builtin routine. */
+/* Vygeneruje implementaci vestavěné funkce readLine. */
 int generator_emit_builtin_readline(Generator *generator)
 {
     if (generator_emit_label(generator, "%builtin_readLine") != 0 ||
@@ -573,17 +1997,18 @@ int generator_emit_builtin_readline(Generator *generator)
     return 0;
 }
 
+/* Zapíše výpis řetězce s escapováním speciálních znaků. */
 int generator_emit_write_string(Generator *generator, const char *value,
                                 size_t length)
 {
     if (generator == NULL || generator->output == NULL || value == NULL ||
-        generator->failed || fputs("WRITE string@", generator->output) == EOF) {
+        generator->failed || fputs("WRITE ", generator->output) == EOF) {
         if (generator != NULL) {
             generator->failed = 1;
         }
         return -1;
     }
-    if (write_string_payload(generator, value, length) != 0 ||
+    if (emit_string_operand(generator, value, length) != 0 ||
         fputc('\n', generator->output) == EOF) {
         generator->failed = 1;
         return -1;
@@ -591,6 +2016,7 @@ int generator_emit_write_string(Generator *generator, const char *value,
     return 0;
 }
 
+/* Zapíše ukončení programu s platným návratovým kódem. */
 int generator_emit_exit(Generator *generator, const char *symbol)
 {
     const char *value;
@@ -607,20 +2033,14 @@ int generator_emit_exit(Generator *generator, const char *symbol)
     return write_line(generator, "EXIT %s", symbol);
 }
 
+/* Zapíše řetězcovou konstantu ve formátu IFJcode26. */
 int generator_emit_string_constant(Generator *generator, const char *value,
                                    size_t length)
 {
-    if (generator == NULL || generator->output == NULL || value == NULL ||
-        generator->failed) {
-        return -1;
-    }
-    if (fputs("string@", generator->output) == EOF) {
-        generator->failed = 1;
-        return -1;
-    }
-    return write_string_payload(generator, value, length);
+    return emit_string_operand(generator, value, length);
 }
 
+/* Naformátuje celočíselný literál pro cílový jazyk. */
 int generator_format_int_literal(char *buffer, size_t buffer_size,
                                  long long value)
 {
@@ -633,6 +2053,7 @@ int generator_format_int_literal(char *buffer, size_t buffer_size,
     return written < 0 || (size_t)written >= buffer_size ? -1 : 0;
 }
 
+/* Naformátuje desetinný literál v hexadecimálním tvaru. */
 int generator_format_float_literal(char *buffer, size_t buffer_size,
                                   double value)
 {
@@ -645,24 +2066,28 @@ int generator_format_float_literal(char *buffer, size_t buffer_size,
     return written < 0 || (size_t)written >= buffer_size ? -1 : 0;
 }
 
+/* Zapíše instrukci pro sčítání. */
 int generator_emit_add(Generator *generator, const char *destination,
                        const char *left, const char *right)
 {
     return emit_binary_instruction(generator, "ADD", destination, left, right);
 }
 
+/* Zapíše instrukci pro odčítání. */
 int generator_emit_sub(Generator *generator, const char *destination,
                        const char *left, const char *right)
 {
     return emit_binary_instruction(generator, "SUB", destination, left, right);
 }
 
+/* Zapíše instrukci pro násobení. */
 int generator_emit_mul(Generator *generator, const char *destination,
                        const char *left, const char *right)
 {
     return emit_binary_instruction(generator, "MUL", destination, left, right);
 }
 
+/* Zapíše instrukci pro celočíselné dělení. */
 int generator_emit_idiv(Generator *generator, const char *destination,
                         const char *left, const char *right)
 {
@@ -670,12 +2095,14 @@ int generator_emit_idiv(Generator *generator, const char *destination,
                                    right);
 }
 
+/* Zapíše instrukci pro desetinné dělení. */
 int generator_emit_div(Generator *generator, const char *destination,
                        const char *left, const char *right)
 {
     return emit_binary_instruction(generator, "DIV", destination, left, right);
 }
 
+/* Zapíše převod celého čísla na desetinné. */
 int generator_emit_int2float(Generator *generator, const char *destination,
                              const char *source)
 {
@@ -685,65 +2112,120 @@ int generator_emit_int2float(Generator *generator, const char *destination,
     return write_line(generator, "INT2FLOAT %s %s", destination, source);
 }
 
+/* Zapíše porovnání menší než. */
 int generator_emit_lt(Generator *generator, const char *destination,
                       const char *left, const char *right)
 {
     return emit_binary_instruction(generator, "LT", destination, left, right);
 }
 
+/* Zapíše porovnání větší než. */
 int generator_emit_gt(Generator *generator, const char *destination,
                       const char *left, const char *right)
 {
     return emit_binary_instruction(generator, "GT", destination, left, right);
 }
 
+/* Zapíše porovnání rovnosti operandů. */
 int generator_emit_eq(Generator *generator, const char *destination,
                       const char *left, const char *right)
 {
     return emit_binary_instruction(generator, "EQ", destination, left, right);
 }
 
+/* Vygeneruje zvolený relační operátor. */
+int generator_emit_comparison(Generator *generator, AstOperator op,
+                              const char *destination, const char *left,
+                              const char *right)
+{
+    int result;
+
+    if (!valid_variable(destination) ||
+        !valid_symbol(left) || !valid_symbol(right)) {
+        return -1;
+    }
+
+    switch (op) {
+    case AST_OP_EQUAL:
+        return generator_emit_eq(generator, destination, left, right);
+
+    case AST_OP_NOT_EQUAL:
+        result = generator_emit_eq(generator, destination, left, right);
+        break;
+
+    case AST_OP_LESS:
+        return generator_emit_lt(generator, destination, left, right);
+
+    case AST_OP_LESS_EQUAL:
+        result = generator_emit_gt(generator, destination, left, right);
+        break;
+
+    case AST_OP_GREATER:
+        return generator_emit_gt(generator, destination, left, right);
+
+    case AST_OP_GREATER_EQUAL:
+        result = generator_emit_lt(generator, destination, left, right);
+        break;
+
+    default:
+        return -1;
+    }
+
+    if (result != 0) {
+        return -1;
+    }
+
+    return generator_emit_not(generator, destination, destination);
+}
+
+/* Zapíše logickou negaci. */
 int generator_emit_not(Generator *generator, const char *destination,
                        const char *source)
 {
     return emit_unary_instruction(generator, "NOT", destination, source);
 }
 
+/* Zapíše logický součin dvou operandů. */
 int generator_emit_and(Generator *generator, const char *destination,
                        const char *left, const char *right)
 {
     return emit_binary_instruction(generator, "AND", destination, left, right);
 }
 
+/* Zapíše logický součet dvou operandů. */
 int generator_emit_or(Generator *generator, const char *destination,
                       const char *left, const char *right)
 {
     return emit_binary_instruction(generator, "OR", destination, left, right);
 }
 
+/* Zapíše definici návěští. */
 int generator_emit_label(Generator *generator, const char *label)
 {
     return emit_jump_instruction(generator, "LABEL", label);
 }
 
+/* Zapíše nepodmíněný skok na návěští. */
 int generator_emit_jump(Generator *generator, const char *label)
 {
     return emit_jump_instruction(generator, "JUMP", label);
 }
 
+/* Zapíše podmíněný skok při rovnosti operandů. */
 int generator_emit_jumpifeq(Generator *generator, const char *label,
                             const char *left, const char *right)
 {
     return emit_conditional_jump(generator, "JUMPIFEQ", label, left, right);
 }
 
+/* Zapíše podmíněný skok při nerovnosti operandů. */
 int generator_emit_jumpifneq(Generator *generator, const char *label,
                              const char *left, const char *right)
 {
     return emit_conditional_jump(generator, "JUMPIFNEQ", label, left, right);
 }
 
-/* AI-generated: Simple helpers for structured control-flow tests. */
+/* Vytvoří návěští a začátek konstrukce if. */
 int generator_emit_if_begin(Generator *generator, const char *condition,
                             char *else_label, size_t else_label_size,
                             char *end_label, size_t end_label_size)
@@ -756,6 +2238,7 @@ int generator_emit_if_begin(Generator *generator, const char *condition,
                                    "bool@false");
 }
 
+/* Ukončí větev if a začne větev else. */
 int generator_emit_if_else(Generator *generator, const char *else_label,
                            const char *end_label)
 {
@@ -765,11 +2248,13 @@ int generator_emit_if_else(Generator *generator, const char *else_label,
     return generator_emit_label(generator, else_label);
 }
 
+/* Zapíše koncové návěští konstrukce if. */
 int generator_emit_if_end(Generator *generator, const char *end_label)
 {
     return generator_emit_label(generator, end_label);
 }
 
+/* Připraví začátek cyklu while a jeho návěští. */
 int generator_emit_while_begin(Generator *generator, char *start_label,
                                size_t start_label_size, char *end_label,
                                size_t end_label_size)
@@ -781,6 +2266,7 @@ int generator_emit_while_begin(Generator *generator, char *start_label,
     return generator_emit_label(generator, start_label);
 }
 
+/* Zapíše kontrolu podmínky cyklu while. */
 int generator_emit_while_condition(Generator *generator,
                                    const char *condition,
                                    const char *end_label)
@@ -789,6 +2275,7 @@ int generator_emit_while_condition(Generator *generator,
                                    "bool@false");
 }
 
+/* Zapíše návrat na začátek cyklu a koncové návěští. */
 int generator_emit_while_end(Generator *generator, const char *start_label,
                              const char *end_label)
 {
@@ -798,31 +2285,37 @@ int generator_emit_while_end(Generator *generator, const char *start_label,
     return generator_emit_label(generator, end_label);
 }
 
+/* Zapíše vytvoření dočasného rámce. */
 int generator_emit_createframe(Generator *generator)
 {
     return write_line(generator, "CREATEFRAME");
 }
 
+/* Zapíše aktivování nového lokálního rámce. */
 int generator_emit_pushframe(Generator *generator)
 {
     return write_line(generator, "PUSHFRAME");
 }
 
+/* Zapíše návrat z lokálního rámce. */
 int generator_emit_popframe(Generator *generator)
 {
     return write_line(generator, "POPFRAME");
 }
 
+/* Zapíše volání funkce podle návěští. */
 int generator_emit_call(Generator *generator, const char *label)
 {
     return emit_jump_instruction(generator, "CALL", label);
 }
 
+/* Zapíše návrat z funkce. */
 int generator_emit_return(Generator *generator)
 {
     return write_line(generator, "RETURN");
 }
 
+/* Zapíše uložení hodnoty na zásobník. */
 int generator_emit_pushs(Generator *generator, const char *symbol)
 {
     if (!valid_symbol(symbol)) {
@@ -831,6 +2324,7 @@ int generator_emit_pushs(Generator *generator, const char *symbol)
     return write_line(generator, "PUSHS %s", symbol);
 }
 
+/* Zapíše vybrání hodnoty ze zásobníku. */
 int generator_emit_pops(Generator *generator, const char *destination)
 {
     if (!valid_variable(destination)) {
@@ -839,6 +2333,7 @@ int generator_emit_pops(Generator *generator, const char *destination)
     return write_line(generator, "POPS %s", destination);
 }
 
+/* Vytvoří jedinečný název dočasné proměnné. */
 int generator_make_temporary(Generator *generator, char *buffer,
                              size_t buffer_size)
 {
@@ -849,6 +2344,7 @@ int generator_make_temporary(Generator *generator, char *buffer,
                      buffer_size);
 }
 
+/* Vytvoří jedinečný název návěští. */
 int generator_make_label(Generator *generator, char *buffer, size_t buffer_size)
 {
     if (generator == NULL || generator->failed) {

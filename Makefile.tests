@@ -33,8 +33,15 @@ test: $(TEST_BINS)
 build/tests:
 	mkdir -p build/tests
 
-build/tests/test_generator: tests/test_generator.c generator.c generator.h | build/tests
-	$(CC) $(CFLAGS) generator.c $< -o $@ $(LDFLAGS)
+GENERATOR_TEST_COMMON = tests/generator_test_common.c tests/generator_test_common.h
+
+GENERATOR_SOURCES = generator.c generator_program.c
+
+build/tests/test_generator_program: tests/test_generator_program.c $(GENERATOR_SOURCES) generator.h $(GENERATOR_TEST_COMMON) | build/tests
+	$(CC) $(CFLAGS) $(GENERATOR_SOURCES) tests/generator_test_common.c $< -o $@ $(LDFLAGS)
+
+build/tests/test_generator_%: tests/test_generator_%.c $(GENERATOR_SOURCES) generator.h $(GENERATOR_TEST_COMMON) | build/tests
+	$(CC) $(CFLAGS) $(GENERATOR_SOURCES) tests/generator_test_common.c $< -o $@ $(LDFLAGS)
 
 build/tests/%: tests/%.c symtable.c semantic.c ast.c symtable.h semantic.h ast.h | build/tests
 	$(CC) $(CFLAGS) symtable.c semantic.c ast.c $< -o $@ $(LDFLAGS)
