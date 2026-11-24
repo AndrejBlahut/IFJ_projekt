@@ -286,6 +286,7 @@ int get_next_token(Scanner *scanner, Token *token) {
             case STATE_START:
                 if (c == EOF) {
                     buf_free(&buf);
+                    token->line = scanner->line;
                     if (scanner->indent_top > 0) {
                         scanner->pending_dedents = scanner->indent_top - 1;
                         scanner->indent_top = 0;
@@ -295,6 +296,7 @@ int get_next_token(Scanner *scanner, Token *token) {
                     token->type = TOKEN_EOF;
                     return SCANNER_OK;
                 }
+
 
                 if (c == ' ' || c == '\t' || c == '\r') {
                     continue;
@@ -314,6 +316,7 @@ int get_next_token(Scanner *scanner, Token *token) {
                         buf_free(&buf);
                         return res;
                     }
+                    token->line = scanner->line;
                     continue;
                 }
 

@@ -36,4 +36,31 @@ void run_indentation_tests(void) {
     assert_status("Chyba: neukonceny vnoreny komentar", "/* a /* b */\n", LEX_ERROR);
     assert_status("Chyba: spatne odsazeni uvnitr zavorek",
                   "def f(): Unit =\n    foo(\n    a\n    )\n", LEX_ERROR);
+
+    // Ověření čísel řádků ve víceřádkovém výrazu v závorkách
+    {
+        FILE *tmp = tmpfile();
+        fputs("foo(\n    a,\n    b\n)\n", tmp);
+        rewind(tmp);
+        Scanner s;
+        scanner_init(&s, tmp);
+        Token t;
+        int expected_lines[] = {1, 1, 2, 2, 3, 4, 4, 5}; // foo, (, a, ,, b, ), EOL, EOF
+        bool lines_ok = true;
+        for (int i = 0; i < 8; i++) {
+            if (get_next_token(&s, &t) != SCANNER_OK || t.line != expected_lines[i]) {
+                lines_ok = false;
+            }
+            token_free(&t);
+        }
+        scanner_free(&s);
+        fclose(tmp);
+        if (lines_ok) {
+            printf("[OK]    Cislovani radku ve viceradkovem vyrazu\n");
+            tests_passed++;
+        } else {
+            printf("[CHYBA] Cislovani radku ve viceradkovem vyrazu\n");
+            tests_failed++;
+        }
+    }
 }
