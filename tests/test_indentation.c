@@ -63,4 +63,22 @@ void run_indentation_tests(void) {
             tests_failed++;
         }
     }
+        // Blokový komentář na začátku odsazeného řádku nesmí vygenerovat falešný INDENT/DEDENT
+    TokenType seq_leading_bc[] = {
+        KW_VAL, TOKEN_ID, TOKEN_ASSIGN, TOKEN_INT_LIT, TOKEN_EOL,
+        KW_VAL, TOKEN_ID, TOKEN_ASSIGN, TOKEN_INT_LIT, TOKEN_EOL,
+        TOKEN_EOF
+    };
+    assert_sequence("Blokovy komentar na zacatku odsazeneho radku",
+                    "val a = 1\n    /* komentar bez kodu */\nval b = 2\n",
+                    seq_leading_bc, 11);
+
+    // Jednořádkový blokový komentář uprostřed výrazu
+    TokenType seq_inline_bc[] = {
+        KW_VAL, TOKEN_ID, TOKEN_ASSIGN, TOKEN_INT_LIT, TOKEN_EOL, TOKEN_EOF
+    };
+    assert_sequence("Jednoradkovy blokovy komentar uprostred prikazu",
+                    "val /* komentar */ x = 5\n",
+                    seq_inline_bc, 6);
+
 }

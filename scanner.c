@@ -164,7 +164,7 @@ static int handle_indentation(Scanner *scanner, Token *token, bool *token_produc
         } else if (c == '\n') {
             scanner->line++;
             spaces = 0;
-        } else if (c == '/') {
+                } else if (c == '/') {
             int next = fgetc(scanner->source);
             if (next == '/') {
                 while ((c = fgetc(scanner->source)) != EOF && c != '\n');
@@ -172,6 +172,70 @@ static int handle_indentation(Scanner *scanner, Token *token, bool *token_produc
                     scanner->line++;
                 }
                 spaces = 0;
+            } else if (next == '*') {
+                int depth = 1;
+                bool has_nl = false;
+                while (depth > 0 && (c = fgetc(scanner->source)) != EOF) {
+                    if (c == '\n') {
+                        scanner->line++;
+                        has_nl = true;
+                    } else if (c == '/') {
+                        int n2 = fgetc(scanner->source);
+                        if (n2 == '*') {
+                            depth++;
+                        } else if (n2 != EOF) {
+                            ungetc(n2, scanner->source);
+                        }
+                    } else if (c == '*') {
+                        int n2 = fgetc(scanner->source);
+                        if (n2 == '/') {
+                            depth--;
+                        } else if (n2 != EOF) {
+                            ungetc(n2, scanner->source);
+                        }
+                    }
+                }
+                if (depth > 0) {
+                    return LEX_ERROR;
+                }
+                                if (has_nl) {
+                    while (true) {
+                        while ((c = fgetc(scanner->source)) != EOF && (c == ' ' || c == '\t' || c == '\r'));
+                        if (c == '/') {
+                            int n2 = fgetc(scanner->source);
+                            if (n2 == '/') {
+                                while ((c = fgetc(scanner->source)) != EOF && c != '\n');
+                                break;
+                            } else if (n2 == '*') {
+                                int d2 = 1;
+                                while (d2 > 0 && (c = fgetc(scanner->source)) != EOF) {
+                                    if (c == '\n') scanner->line++;
+                                    else if (c == '/') {
+                                        int n3 = fgetc(scanner->source);
+                                        if (n3 == '*') d2++;
+                                        else if (n3 != EOF) ungetc(n3, scanner->source);
+                                    } else if (c == '*') {
+                                        int n3 = fgetc(scanner->source);
+                                        if (n3 == '/') d2--;
+                                        else if (n3 != EOF) ungetc(n3, scanner->source);
+                                    }
+                                }
+                                if (d2 > 0) return LEX_ERROR;
+                                continue;
+                            } else {
+                                if (n2 != EOF) ungetc(n2, scanner->source);
+                                return LEX_ERROR;
+                            }
+                        }
+                        break;
+                    }
+                    if (c == '\n') {
+                        scanner->line++;
+                    } else if (c != EOF) {
+                        return LEX_ERROR;
+                    }
+                    spaces = 0;
+                }
             } else {
                 if (next != EOF) {
                     ungetc(next, scanner->source);
