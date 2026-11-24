@@ -895,6 +895,10 @@ int get_next_token(Scanner *scanner, Token *token) {
                 } else if (c == '\\') {
                     state = STATE_STRING_ESCAPE;
                 } else {
+                    if (c < 32 || c > 126) {
+                      buf_free(&buf);
+                      return LEX_ERROR;
+                    }
                     if (buf_append(&buf, (char)c) != SCANNER_OK) {
                         buf_free(&buf);
                         return INTERNAL_ERROR;
@@ -927,6 +931,10 @@ int get_next_token(Scanner *scanner, Token *token) {
                     buf_free(&buf);
                     return LEX_ERROR;
                 } else {
+                    if (c < 32 || c > 126) {
+                      buf_free(&buf);
+                      return LEX_ERROR;
+                    }
                     if (buf_append(&buf, (char)c) != SCANNER_OK) {
                         buf_free(&buf);
                         return INTERNAL_ERROR;
@@ -963,6 +971,12 @@ int get_next_token(Scanner *scanner, Token *token) {
                 } else {
                     if (c == '\n') {
                         scanner->line++;
+                    }
+                    if (c == '\n') {
+                      scanner->line++;
+                    } else if ((c < 32 && c != '\t' && c != '\r') || c > 126) {
+                      buf_free(&buf);
+                      return LEX_ERROR;
                     }
                     if (buf_append(&buf, (char)c) != SCANNER_OK) {
                         buf_free(&buf);
