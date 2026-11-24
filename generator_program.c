@@ -1,4 +1,3 @@
-
 #include "generator.h"
 
 #include <inttypes.h>
@@ -237,7 +236,6 @@ static int program_resolve(
     return 0;
 }
 
-
 /* Vrátí signaturu podporované vestavěné funkce. */
 static const AstNode *program_builtin_function(
     const char *name)
@@ -389,6 +387,10 @@ static int program_expression_type(
         *type = TYPE_STRING;
         return 0;
 
+    case AST_UNIT:
+        *type = TYPE_UNIT;
+        return 0;
+
     case AST_IDENTIFIER:
         variable = program_find(context, node->as.identifier);
 
@@ -399,7 +401,32 @@ static int program_expression_type(
         *type = variable->type;
         return 0;
 
+    /*
+     * Unární minus zachovává číselný typ operandu.
+     * Použít jej lze pouze pro Int a Double.
+     */
+    case AST_UNARY:
+        if (node->as.unary.op != AST_OP_NEGATE ||
+            program_expression_type(
+                node->as.unary.operand,
+                context,
+                type) != 0) {
+            return -1;
+        }
+
+        if (*type != TYPE_INT &&
+            *type != TYPE_DOUBLE) {
+            return -1;
+        }
+
+        return 0;
+
     case AST_CALL: {
+        if (node->as.call.name != NULL &&
+            strcmp(node->as.call.name, "toStr") == 0) {
+            *type = TYPE_STRING;
+            return 0;
+        }
         const AstNode *fn = program_lookup_function(
             context, node->as.call.name);
 
@@ -423,14 +450,26 @@ static int program_expression_type(
         if (program_expression_type(
                 node->as.binary.left, context, &left) != 0 ||
             program_expression_type(
-                node->as.binary.right, context, &right) != 0 ||
-            (left != TYPE_INT && left != TYPE_DOUBLE) ||
+                node->as.binary.right, context, &right) != 0) {
+            return -1;
+        }
+
+        /* Spojování dvou řetězců operátorem +. */
+        if (node->as.binary.op == AST_OP_ADD &&
+            left == TYPE_STRING &&
+            right == TYPE_STRING) {
+            *type = TYPE_STRING;
+            return 0;
+        }
+
+        /* Ostatní aritmetické operace vyžadují čísla. */
+        if ((left != TYPE_INT && left != TYPE_DOUBLE) ||
             (right != TYPE_INT && right != TYPE_DOUBLE)) {
             return -1;
         }
 
         *type = left == TYPE_DOUBLE || right == TYPE_DOUBLE
-                    ? TYPE_DOUBLE : TYPE_INT;
+            ? TYPE_DOUBLE : TYPE_INT;
         return 0;
 
     default:
@@ -468,6 +507,15 @@ static int program_argument_operand(
             operand, size,
             "int@%" PRId64,
             node->as.int_literal);
+
+        return n >= 0 && (size_t)n < size ? 0 : -1;
+    }
+
+    if (node->kind == AST_UNIT) {
+        *type = TYPE_UNIT;
+
+        n = snprintf(
+            operand, size, "string@()");
 
         return n >= 0 && (size_t)n < size ? 0 : -1;
     }
@@ -674,6 +722,82 @@ static int program_emit_call(
         return -1;
     }
 
+    /* Vestavěná funkce toStr(value: Any): String. */
+    if (call->as.call.name != NULL &&
+        strcmp(call->as.call.name, "toStr") == 0) {
+
+        char operand[256];
+        DataType type;
+
+        if (destination == NULL ||
+            call->as.call.count != 1 ||
+            call->as.call.arguments == NULL ||
+            program_argument_operand(
+                call->as.call.arguments[0],
+                context,
+                operand,
+                sizeof(operand),
+                &type) != 0) {
+            return -1;
+        }
+
+        switch (type) {
+        case TYPE_INT:
+            return generator_emit_int2str(
+                generator, destination, operand);
+
+        case TYPE_DOUBLE:
+            return generator_emit_float2str(
+                generator, destination, operand);
+
+        case TYPE_STRING:
+            return generator_emit_move(
+                generator, destination, operand);
+
+        case TYPE_UNIT:
+            return generator_emit_move(
+                generator, destination, "string@()");
+
+        default:
+            return -1;
+        }
+    }
+
+    if (call->as.call.name != NULL &&
+        strcmp(call->as.call.name, "print") == 0) {
+        char operand[256];
+        DataType type;
+
+        if (destination != NULL ||
+            call->as.call.count != 1 ||
+            call->as.call.arguments == NULL ||
+            program_expression_type(
+                call->as.call.arguments[0],
+                context, &type) != 0) {
+            return -1;
+        }
+
+        /*
+         * Hodnota Unit se vypisuje jako ().
+         */
+        if (type == TYPE_UNIT) {
+            return generator_emit_write(
+                generator, "string@()");
+        }
+
+        if ((type != TYPE_INT &&
+             type != TYPE_DOUBLE &&
+             type != TYPE_STRING) ||
+            program_argument_operand(
+                call->as.call.arguments[0],
+                context, operand,
+                sizeof(operand), &type) != 0) {
+            return -1;
+        }
+
+        return generator_emit_write(generator, operand);
+    }
+
     fn = program_lookup_function(
         context, call->as.call.name);
 
@@ -834,6 +958,93 @@ static int program_emit_call(
     return 0;
 }
 
+/*
+ * Rekurzivně projde konkatenaci řetězců zleva doprava.
+ *
+ * První term uloží do cílové proměnné.
+ * Každý další term připojí instrukcí CONCAT.
+ *
+ * Díky tomu fungují i závorkované výrazy:
+ * "A" + ("B" + "C")
+ * ("A" + "B") + ("C" + "D")
+ */
+static int program_emit_string_concat(
+    Generator *generator,
+    const AstNode *value,
+    const char *destination,
+    ProgramContext *context,
+    int *initialized)
+{
+    char operand[256];
+    DataType type;
+
+    if (value == NULL ||
+        destination == NULL ||
+        initialized == NULL) {
+        return -1;
+    }
+
+    /*
+     * Vnořená konkatenace: nejprve levý,
+     * potom pravý podvýraz.
+     */
+    if (value->kind == AST_BINARY) {
+        if (value->as.binary.op != AST_OP_ADD) {
+            return -1;
+        }
+
+        if (program_emit_string_concat(
+                generator,
+                value->as.binary.left,
+                destination,
+                context,
+                initialized) != 0) {
+            return -1;
+        }
+
+        return program_emit_string_concat(
+            generator,
+            value->as.binary.right,
+            destination,
+            context,
+            initialized);
+    }
+
+    /*
+     * List AST je jednoduchý řetězcový term.
+     */
+    if (program_argument_operand(
+            value,
+            context,
+            operand,
+            sizeof(operand),
+            &type) != 0 ||
+        type != TYPE_STRING) {
+        return -1;
+    }
+
+    /*
+     * První term inicializuje výslednou proměnnou.
+     */
+    if (!*initialized) {
+        *initialized = 1;
+
+        return generator_emit_move(
+            generator,
+            destination,
+            operand);
+    }
+
+    /*
+     * Další term připojíme ke stávajícímu výsledku.
+     */
+    return generator_emit_concat(
+        generator,
+        destination,
+        destination,
+        operand);
+}
+
 /* Vygeneruje hodnotu výrazu do cílové proměnné. */
 static int program_emit_value(
     Generator *generator,
@@ -854,6 +1065,74 @@ static int program_emit_value(
          !(target_type == TYPE_DOUBLE &&
            value_type == TYPE_INT))) {
         return -1;
+    }
+
+    if (value->kind == AST_UNIT) {
+        return generator_emit_move(
+            generator, destination, "string@()");
+    }
+
+    /*
+     * Unární minus pro jednoduchý číselný operand.
+     * Zápornou hodnotu získáme odečtením od nuly.
+     */
+    if (value->kind == AST_UNARY &&
+        value->as.unary.op == AST_OP_NEGATE) {
+
+        char operand[256];
+        DataType operand_type;
+        const AstNode *inner = value->as.unary.operand;
+        const char *zero;
+
+        if (program_argument_operand(
+                inner,
+                context,
+                operand,
+                sizeof(operand),
+                &operand_type) != 0 ||
+            (operand_type != TYPE_INT &&
+             operand_type != TYPE_DOUBLE)) {
+            return -1;
+        }
+
+        zero = operand_type == TYPE_DOUBLE
+            ? "float@0x0p+0"
+            : "int@0";
+
+        if (generator_emit_sub(
+                generator,
+                destination,
+                zero,
+                operand) != 0) {
+            return -1;
+        }
+
+        if (target_type == TYPE_DOUBLE &&
+            operand_type == TYPE_INT) {
+            return generator_emit_int2float(
+                generator,
+                destination,
+                destination);
+        }
+
+        return 0;
+    }
+
+    /*
+     * Konkatenace řetězců s libovolným závorkováním.
+     */
+    if (value->kind == AST_BINARY &&
+        value->as.binary.op == AST_OP_ADD &&
+        value_type == TYPE_STRING) {
+
+        int initialized = 0;
+
+        return program_emit_string_concat(
+            generator,
+            value,
+            destination,
+            context,
+            &initialized);
     }
 
     if (value->kind == AST_CALL) {
@@ -1022,7 +1301,13 @@ static int program_prepare_block(
                 goto done;
             }
 
+            /*
+             * Pomocné proměnné numerického generátoru
+             * připravujeme pouze pro číselné výrazy.
+             * Konkatenace String používá CONCAT.
+             */
             if (value->kind == AST_BINARY &&
+                actual != TYPE_STRING &&
                 generator_prepare_ast_numeric_expr_with_resolver(
                     generator, value, &resolver) != 0) {
                 goto done;
@@ -1087,7 +1372,13 @@ static int program_prepare_control(
                 context);
         }
 
-        if (statement->as.assignment.value->kind == AST_BINARY) {
+        /*
+         * Numerický generátor používáme pouze pro
+         * číselné výrazy. Konkatenaci řetězců
+         * zpracovává samostatně program_emit_value().
+         */
+        if (statement->as.assignment.value->kind == AST_BINARY &&
+            source_type != TYPE_STRING) {
             return generator_prepare_ast_numeric_expr_with_resolver(
                 generator,
                 statement->as.assignment.value,
@@ -1520,7 +1811,9 @@ static int program_emit_statement(
         DataType fn_type =
             context->function->as.function.return_type;
 
-        if (return_value == NULL) {
+        if (return_value == NULL ||
+            (fn_type == TYPE_UNIT &&
+            return_value->kind == AST_UNIT)) {
             if (fn_type != TYPE_UNIT) {
                 return -1;
             }
@@ -1665,27 +1958,40 @@ static int program_emit_function(
         }
     }
 
+    /*
+     * Poslední výraz funkce s návratovou hodnotou
+     * představuje implicitní návrat z funkce.
+     * Pro generování jej zpracujeme jako příkaz return.
+     */
     for (i = 0; i < body->as.block.count; ++i) {
+        const AstNode *statement = body->as.block.statements[i];
+        AstNode implicit_return = {0};
+
+        if (!fn->as.function.is_main &&
+            fn->as.function.return_type != TYPE_UNIT &&
+            i + 1 == body->as.block.count &&
+            statement != NULL &&
+            statement->kind != AST_RETURN &&
+            statement->kind != AST_IF) {
+            implicit_return.kind = AST_RETURN;
+            implicit_return.as.return_stmt.value = (AstNode *)statement;
+            statement = &implicit_return;
+        }
+
         if (program_emit_statement(
-                generator,
-                body->as.block.statements[i],
-                &context, 0) != 0) {
+                generator, statement, &context, 0) != 0) {
             goto cleanup;
         }
     }
 
     /*
-     * Funkce s navratovou hodnotou zatim vyzaduje
-     * explicitni posledni return.
+     * Funkce s návratovou hodnotou musí mít neprázdné tělo.
+     * Explicitní i implicitní návrat již byly zpracovány.
      */
     if (!fn->as.function.is_main &&
         fn->as.function.return_type != TYPE_UNIT) {
 
-        if (body->as.block.count == 0 ||
-            body->as.block.statements[
-                body->as.block.count - 1] == NULL ||
-            body->as.block.statements[
-                body->as.block.count - 1]->kind != AST_RETURN) {
+        if (body->as.block.count == 0) {
             goto cleanup;
         }
 
@@ -1703,7 +2009,6 @@ cleanup:
     free(context.variables);
     return result;
 }
-
 
 /* Zjistí, zda AST obsahuje volání vybrané vestavěné funkce. */
 static int program_uses_builtin(
@@ -1770,36 +2075,36 @@ static int program_uses_builtin(
             node->as.unary.operand, name);
 
     case AST_BINARY:
-        return program_uses_builtin(
-                   node->as.binary.left, name) ||
-               program_uses_builtin(
-                   node->as.binary.right, name);
+            return program_uses_builtin(
+                       node->as.binary.left, name) ||
+                   program_uses_builtin(
+                       node->as.binary.right, name);
 
-    case AST_VAR_DECL:
-        return program_uses_builtin(
-            node->as.var_decl.initializer, name);
+        case AST_VAR_DECL:
+            return program_uses_builtin(
+                node->as.var_decl.initializer, name);
 
-    case AST_ASSIGNMENT:
-        return program_uses_builtin(
-            node->as.assignment.value, name);
+        case AST_ASSIGNMENT:
+            return program_uses_builtin(
+                node->as.assignment.value, name);
 
-    case AST_IF:
-        return program_uses_builtin(
-                   node->as.if_stmt.condition, name) ||
-               program_uses_builtin(
-                   node->as.if_stmt.then_block, name) ||
-               program_uses_builtin(
-                   node->as.if_stmt.else_block, name);
+        case AST_IF:
+            return program_uses_builtin(
+                       node->as.if_stmt.condition, name) ||
+                   program_uses_builtin(
+                       node->as.if_stmt.then_block, name) ||
+                   program_uses_builtin(
+                       node->as.if_stmt.else_block, name);
 
-    case AST_WHILE:
-        return program_uses_builtin(
-                   node->as.while_stmt.condition, name) ||
-               program_uses_builtin(
-                   node->as.while_stmt.body, name);
+        case AST_WHILE:
+            return program_uses_builtin(
+                       node->as.while_stmt.condition, name) ||
+                   program_uses_builtin(
+                       node->as.while_stmt.body, name);
 
-    case AST_RETURN:
-        return program_uses_builtin(
-            node->as.return_stmt.value, name);
+        case AST_RETURN:
+            return program_uses_builtin(
+                node->as.return_stmt.value, name);
 
     default:
         return 0;
@@ -1871,7 +2176,6 @@ int generator_emit_program(
             return -1;
         }
     }
-
 
     /*
      * Vygenerujeme jen skutecne pouzite
