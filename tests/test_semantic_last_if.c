@@ -1,10 +1,16 @@
+/*
+ * Ověřuje sémantickou analýzu podmínky if na konci funkce.
+ * Testuje odvozování návratového typu podle výsledků obou větví.
+ * Kontroluje chování funkce s explicitním i odvozovaným
+ * návratovým typem a správné rozpoznání typových chyb.
+ */
 #include "semantic.h"
 #include "ast.h"
 
 #include <assert.h>
 #include <stdio.h>
 
-/* Vytvori podminku 1 < 2. */
+/* Vytvoří relační podmínku 1 < 2. */
 static AstNode *create_condition(void)
 {
     AstNode *condition = ast_create(AST_BINARY, 1, 0);
@@ -27,7 +33,7 @@ static AstNode *create_condition(void)
     return condition;
 }
 
-/* Vytvori blok obsahujici jedinou hodnotu. */
+/* Vytvoří blok obsahující jedinou hodnotu typu Int nebo Unit. */
 static AstNode *create_value_block(DataType type)
 {
     AstNode *block = ast_create(AST_BLOCK, 1, 0);
@@ -50,7 +56,11 @@ static AstNode *create_value_block(DataType type)
     return block;
 }
 
-/* Vytvori funkci zakonc enou prikazem if. */
+/*
+ * Vytvoří funkci zakončenou podmínkou if.
+ * Umožňuje nastavit explicitní návratový typ
+ * a výsledný datový typ obou větví podmínky.
+ */
 static AstNode *create_if_function(
     bool explicit_type,
     DataType branch_type)
@@ -84,7 +94,7 @@ static AstNode *create_if_function(
     return function;
 }
 
-/* Vytvori vstupni funkci main. */
+/* Vytvoří povinnou vstupní funkci main s návratovým typem Unit. */
 static AstNode *create_main(void)
 {
     AstNode *function = ast_create(AST_FUNCTION, 1, 0);
@@ -101,7 +111,7 @@ static AstNode *create_main(void)
     return function;
 }
 
-/* Overi vysledek semanticke analyzy posledniho if. */
+/* Ověří očekávaný výsledek sémantické analýzy posledního if. */
 static void test_last_if(
     bool explicit_type,
     DataType branch_type,
@@ -133,21 +143,24 @@ static void test_last_if(
     ast_destroy(program);
 }
 
-/* Spusti testy posledniho if v tele funkce. */
+/* Spustí testy posledního if s různými návratovými typy. */
 int main(void)
 {
+    /* Ověří odmítnutí odvozovaného návratového typu Int. */
     test_last_if(
         false,
         TYPE_INT,
         SEMANTIC_TYPE_ERROR
     );
 
+    /* Ověří přijetí odvozovaného návratového typu Unit. */
     test_last_if(
         false,
         TYPE_UNIT,
         SEMANTIC_OK
     );
 
+    /* Ověří přijetí funkce s explicitním návratovým typem Unit. */
     test_last_if(
         true,
         TYPE_INT,

@@ -1,10 +1,20 @@
+/*
+ * Ověřuje odvozování návratových typů funkcí při sémantické analýze.
+ * Testuje dopředná volání funkcí a postupné určení návratového typu.
+ * Kontroluje také odmítnutí přímé a vzájemné rekurze bez explicitního
+ * návratového typu a rozpoznání neplatných typových operací.
+ */
 #include "semantic.h"
 #include "ast.h"
 
 #include <assert.h>
 #include <stdio.h>
 
-/* Vytvori funkci bez explicitniho navratoveho typu. */
+/*
+ * Vytvoří funkci bez explicitního návratového typu.
+ * Její tělo tvoří volání jiné funkce, ze které se má
+ * návratový typ následně odvodit.
+ */
 static AstNode *create_inferred_function(
     const char *name,
     const char *called_function)
@@ -25,7 +35,7 @@ static AstNode *create_inferred_function(
     return function;
 }
 
-/* Vytvori jednoduchou vstupni funkci main. */
+/* Vytvoří povinnou vstupní funkci main s návratovým typem Unit. */
 static AstNode *create_main_function(void)
 {
     AstNode *function = ast_create(AST_FUNCTION, 1, 0);
@@ -42,12 +52,18 @@ static AstNode *create_main_function(void)
     return function;
 }
 
-/* Overi odvozeni typu pres nekolik doprednych volani. */
+/*
+ * Ověří odvozování návratového typu přes několik dopředných volání.
+ * Funkce prvni volá druha, která volá treti.
+ * Poslední funkce vrací hodnotu Int, proto musí být stejný
+ * návratový typ správně odvozen i u předchozích funkcí.
+ */
 static void test_forward_inference(void)
 {
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
     assert(program != NULL);
 
+    /* Připraví řetězec tří navzájem navazujících funkcí. */
     AstNode *first =
         create_inferred_function("prvni", "druha");
 
@@ -69,6 +85,7 @@ static void test_forward_inference(void)
     assert(ast_append(program, second));
     assert(ast_append(program, third));
 
+    /* Vytvoří main, která ukládá výsledek volání prvni do proměnné Int. */
     AstNode *main_function = create_main_function();
 
     AstNode *declaration = ast_create(AST_VAR_DECL, 6, 0);
@@ -87,6 +104,7 @@ static void test_forward_inference(void)
     assert(ast_append(main_function->as.function.body, declaration));
     assert(ast_append(program, main_function));
 
+    /* Ověří, že dopředná volání umožní správné odvození typu Int. */
     SemanticResult result = semantic_analyze_program(program);
 
     if (result != SEMANTIC_OK) {
@@ -104,7 +122,11 @@ static void test_forward_inference(void)
     printf("Test dopredneho odvozovani prosel!\n");
 }
 
-/* Overi vzajemnou rekurzi bez explicitnich navratovych typu. */
+/*
+ * Ověří odmítnutí vzájemné rekurze bez explicitních návratových typů.
+ * Funkce prvni a druha se navzájem volají, takže jejich
+ * návratové typy nelze jednoznačně odvodit.
+ */
 static void test_recursive_inference(void)
 {
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
@@ -120,6 +142,7 @@ static void test_recursive_inference(void)
     assert(ast_append(program, second));
     assert(ast_append(program, create_main_function()));
 
+    /* Očekává typovou chybu způsobenou cyklickým odvozováním. */
     SemanticResult result = semantic_analyze_program(program);
 
     if (result != SEMANTIC_TYPE_ERROR) {
@@ -137,7 +160,10 @@ static void test_recursive_inference(void)
     printf("Test vzajemne rekurze prosel!\n");
 }
 
-/* Overi primou rekurzi bez explicitniho navratoveho typu. */
+/*
+ * Ověří odmítnutí přímé rekurze bez explicitního návratového typu.
+ * Funkce cislo volá sama sebe, a proto nelze její typ odvodit.
+ */
 static void test_direct_recursion(void)
 {
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
@@ -149,6 +175,7 @@ static void test_direct_recursion(void)
     assert(ast_append(program, recursive));
     assert(ast_append(program, create_main_function()));
 
+    /* Očekává typovou chybu při přímém rekurzivním volání. */
     SemanticResult result = semantic_analyze_program(program);
 
     if (result != SEMANTIC_TYPE_ERROR) {
@@ -166,7 +193,11 @@ static void test_direct_recursion(void)
     printf("Test prime rekurze prosel!\n");
 }
 
-/* Overi skutecnou typovou chybu pri odvozovani. */
+/*
+ * Ověří rozpoznání typové chyby při odvozování návratového typu.
+ * Funkce vypocet obsahuje součet hodnot Int a String,
+ * který není platnou aritmetickou operací.
+ */
 static void test_invalid_inference(void)
 {
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
@@ -179,6 +210,7 @@ static void test_invalid_inference(void)
     function->as.function.return_type = TYPE_UNKNOWN;
     function->as.function.has_explicit_return_type = false;
 
+    /* Připraví neplatný binární výraz Int + String. */
     AstNode *binary = ast_create(AST_BINARY, 1, 0);
     assert(binary != NULL);
     binary->as.binary.op = AST_OP_ADD;
@@ -198,6 +230,7 @@ static void test_invalid_inference(void)
     assert(ast_append(program, function));
     assert(ast_append(program, create_main_function()));
 
+    /* Ověří, že nekompatibilní operandy způsobí typovou chybu. */
     SemanticResult result = semantic_analyze_program(program);
 
     if (result != SEMANTIC_TYPE_ERROR) {
@@ -215,7 +248,7 @@ static void test_invalid_inference(void)
     printf("Test chybneho odvozovani prosel!\n");
 }
 
-/* Spusti vsechny testy odvozovani navratovych typu. */
+/* Postupně spustí všechny testy odvozování návratových typů. */
 int main(void)
 {
     test_forward_inference();

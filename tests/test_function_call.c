@@ -1,3 +1,10 @@
+/*
+ * Ověřuje sémantickou kontrolu volání funkcí.
+ * Testuje správný počet a datové typy předaných argumentů.
+ * Kontroluje povolenou implicitní konverzi Int na Double
+ * a odmítnutí neplatného počtu argumentů, nekompatibilních
+ * datových typů a volání nedefinované funkce.
+ */
 #include "semantic.h"
 #include <assert.h>
 #include <stdio.h>
@@ -6,11 +13,13 @@ int main(void) {
     Scope *scope = scope_create(NULL);
     assert(scope != NULL);
 
+    /* Připraví parametry funkce soucet s typy Int a Double. */
     FunctionParam params[] = {
         {.name = "a", .type = TYPE_INT},
         {.name = "b", .type = TYPE_DOUBLE}
     };
 
+    /* Vytvoří symbol funkce s návratovým typem Double. */
     Symbol function = {
         .kind = SYMBOL_FUNCTION,
         .params = params,
@@ -22,35 +31,35 @@ int main(void) {
     assert(scope_insert(scope, "soucet", &function)
            == SYMTABLE_OK);
 
-    // Spravne typy argumentu
+    /* Ověří platné volání funkce se správnými typy argumentů. */
     DataType args_ok[] = {TYPE_INT, TYPE_DOUBLE};
 
     assert(semantic_check_function_call(
         scope, "soucet", args_ok, 2
     ) == SEMANTIC_OK);
 
-    // Povolena implicitni konverze Int -> Double
+    /* Ověří povolenou implicitní konverzi Int na Double. */
     DataType args_conversion[] = {TYPE_INT, TYPE_INT};
 
     assert(semantic_check_function_call(
         scope, "soucet", args_conversion, 2
     ) == SEMANTIC_OK);
 
-    // Spatny pocet argumentu
+    /* Ověří odmítnutí volání s nedostatečným počtem argumentů. */
     DataType args_few[] = {TYPE_INT};
 
     assert(semantic_check_function_call(
         scope, "soucet", args_few, 1
     ) == SEMANTIC_ARGUMENT_ERROR);
 
-    // Spatny typ argumentu
+    /* Ověří odmítnutí argumentu s nekompatibilním typem String. */
     DataType args_wrong[] = {TYPE_STRING, TYPE_DOUBLE};
 
     assert(semantic_check_function_call(
         scope, "soucet", args_wrong, 2
     ) == SEMANTIC_ARGUMENT_ERROR);
 
-    // Nedefinovana funkce
+    /* Ověří chybu při volání nedefinované funkce. */
     assert(semantic_check_function_call(
         scope, "neexistuje", args_ok, 2
     ) == SEMANTIC_UNDEFINED);

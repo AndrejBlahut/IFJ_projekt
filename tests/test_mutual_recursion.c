@@ -1,3 +1,10 @@
+/*
+ * Ověřuje sémantickou kontrolu vzájemně rekurzivních funkcí.
+ * Testuje registraci dvou funkcí, které se mohou navzájem volat,
+ * a správnou kontrolu jejich argumentů a návratových typů.
+ * Kontroluje také požadavek na explicitní návratový typ
+ * při použití rekurzivního volání.
+ */
 #include "semantic.h"
 #include <assert.h>
 #include <stdio.h>
@@ -11,7 +18,7 @@ int main(void)
         {"n", TYPE_INT}
     };
 
-    // Prvni faze: registrace obou funkci.
+    /* První fáze: zaregistruje obě funkce do globálního rozsahu. */
     assert(semantic_declare_function(
         global, "suda", params, 1,
         TYPE_INT, false
@@ -22,7 +29,7 @@ int main(void)
         TYPE_INT, false
     ) == SEMANTIC_OK);
 
-    // Druha faze: kontrola vzajemnych volani.
+    /* Druhá fáze: ověří platnost vzájemných volání s argumentem Int. */
     DataType args[] = {TYPE_INT};
 
     assert(semantic_check_function_call(
@@ -33,7 +40,7 @@ int main(void)
         global, "suda", args, 1
     ) == SEMANTIC_OK);
 
-    // Overeni navratovych typu.
+    /* Ověří správné získání návratového typu Int u obou funkcí. */
     DataType result = TYPE_UNKNOWN;
 
     assert(semantic_get_function_return_type(
@@ -46,7 +53,7 @@ int main(void)
     ) == SEMANTIC_OK);
     assert(result == TYPE_INT);
 
-    // Rekurzivni funkce vyzaduji explicitni typ.
+    /* Ověří požadavek na explicitní návratový typ při rekurzi. */
     assert(semantic_check_function_return_requirement(
         true, false, true
     ) == SEMANTIC_OK);

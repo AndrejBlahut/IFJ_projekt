@@ -1,10 +1,17 @@
+/*
+ * Ověřuje sémantickou analýzu návratových hodnot v podmínce if.
+ * Testuje funkci s explicitním návratovým typem Int,
+ * jejíž obě větve if obsahují příkaz return.
+ * Kontroluje, že všechny možné větve vracejí hodnotu
+ * odpovídající deklarovanému návratovému typu funkce.
+ */
 #include "semantic.h"
 #include "ast.h"
 
 #include <assert.h>
 #include <stdio.h>
 
-/* Vytvori ciselny literal. */
+/* Vytvoří celočíselný literál se zadanou hodnotou. */
 static AstNode *make_int(int value)
 {
     AstNode *node = ast_create(AST_INT, 1, 0);
@@ -14,7 +21,7 @@ static AstNode *make_int(int value)
     return node;
 }
 
-/* Vytvori blok zakoncen y prikazem return. */
+/* Vytvoří blok obsahující příkaz return s celočíselnou hodnotou. */
 static AstNode *make_return_block(int value)
 {
     AstNode *block = ast_create(AST_BLOCK, 1, 0);
@@ -29,7 +36,7 @@ static AstNode *make_return_block(int value)
     return block;
 }
 
-/* Vytvori podminku 1 < 2. */
+/* Vytvoří relační podmínku 1 < 2. */
 static AstNode *make_condition(void)
 {
     AstNode *node = ast_create(AST_BINARY, 1, 0);
@@ -42,7 +49,11 @@ static AstNode *make_condition(void)
     return node;
 }
 
-/* Vytvori funkci s navratem z obou vetvi if. */
+/*
+ * Vytvoří funkci rozhodni s návratovým typem Int.
+ * Obě větve podmínky if obsahují příkaz return,
+ * takže funkce vrací celočíselnou hodnotu v obou případech.
+ */
 static AstNode *make_function(void)
 {
     AstNode *function = ast_create(AST_FUNCTION, 1, 0);
@@ -68,7 +79,7 @@ static AstNode *make_function(void)
     return function;
 }
 
-/* Vytvori povinnou vstupni funkci. */
+/* Vytvoří povinnou vstupní funkci main s návratovým typem Unit. */
 static AstNode *make_main(void)
 {
     AstNode *function = ast_create(AST_FUNCTION, 1, 0);
@@ -90,7 +101,7 @@ static AstNode *make_main(void)
     return function;
 }
 
-/* Overi navratove hodnoty obou vetvi if. */
+/* Ověří správné návratové hodnoty obou větví podmínky if. */
 int main(void)
 {
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
@@ -99,6 +110,7 @@ int main(void)
     assert(ast_append(program, make_function()));
     assert(ast_append(program, make_main()));
 
+    /* Spustí sémantickou analýzu připraveného programu. */
     SemanticResult result = semantic_analyze_program(program);
 
     if (result != SEMANTIC_OK) {
@@ -109,6 +121,7 @@ int main(void)
         );
     }
 
+    /* Ověří, že obě větve splňují požadovaný návratový typ Int. */
     assert(result == SEMANTIC_OK);
 
     ast_destroy(program);

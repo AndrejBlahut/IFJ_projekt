@@ -1,3 +1,10 @@
+/*
+ * Ověřuje hluboké kopírování symbolů při vkládání do tabulky symbolů.
+ * Testuje nezávislost uložených názvů funkcí a parametrů
+ * na původních řetězcích v paměti volajícího.
+ * Kontroluje také zachování datových typů parametrů
+ * po změně původních hodnot.
+ */
 #include "symtable.h"
 #include <assert.h>
 #include <stdio.h>
@@ -8,7 +15,7 @@ int main(void)
     Scope *global = scope_create(NULL);
     assert(global != NULL);
 
-    // Puvodni nazvy v pameti volajiciho.
+    /* Připraví původní názvy funkce a parametrů v paměti volajícího. */
     char function_name[] = "soucet";
     char param1_name[] = "prvni";
     char param2_name[] = "druhy";
@@ -24,17 +31,17 @@ int main(void)
     function.param_count = 2;
     function.return_type = TYPE_INT;
 
-    // Vlozeni funkce do tabulky symbolu.
+    /* Vloží funkci do tabulky symbolů. */
     assert(scope_insert(
         global, function_name, &function
     ) == SYMTABLE_OK);
 
-    // Zmena puvodnich retezcu.
+    /* Změní původní řetězce po vložení funkce. */
     strcpy(function_name, "xxxxxx");
     strcpy(param1_name, "xxxxx");
     strcpy(param2_name, "xxxxx");
 
-    // Tabulka musi zachovat puvodni hodnoty.
+    /* Ověří, že tabulka symbolů zachovala původní hodnoty. */
     AVLNode *node = scope_search(global, "soucet");
 
     assert(node != NULL);
@@ -49,13 +56,13 @@ int main(void)
         node->symbol.params[1].name, "druhy"
     ) == 0);
 
-    // Zmena puvodnich typu parametru.
+    /* Změní datový typ parametru v původním poli. */
     params[0].type = TYPE_STRING;
 
-    // Ulozena kopie se nesmi zmenit.
+    /* Ověří, že uložená kopie parametru zůstala nezměněná. */
     assert(node->symbol.params[0].type == TYPE_INT);
 
-    // Puvodni zmeneny nazev v tabulce neexistuje.
+    /* Ověří, že změněný název funkce v tabulce neexistuje. */
     assert(scope_search(global, "xxxxxx") == NULL);
 
     scope_free(global);

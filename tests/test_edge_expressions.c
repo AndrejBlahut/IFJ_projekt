@@ -1,3 +1,10 @@
+/*
+ * Ověřuje krajní případy sémantické kontroly výrazů.
+ * Testuje neplatné aritmetické a relační operátory,
+ * chybějící ukazatele na výsledek a nekompatibilní datové typy.
+ * Kontroluje správné vracení chybových kódů, nastavení
+ * výsledného typu na Unknown a zpracování platných výrazů.
+ */
 #include "semantic.h"
 #include <assert.h>
 #include <stdio.h>
@@ -6,7 +13,7 @@ int main(void)
 {
     DataType result;
 
-    // 1. Neplatny aritmeticky operator
+    /* 1. Ověří odmítnutí neplatného aritmetického operátoru. */
     result = TYPE_INT;
     assert(semantic_check_arithmetic(
         (ArithmeticOp)999,
@@ -17,7 +24,7 @@ int main(void)
 
     assert(result == TYPE_UNKNOWN);
 
-    // 2. Neplatny relacni operator
+    /* 2. Ověří odmítnutí neplatného relačního operátoru. */
     result = TYPE_INT;
     assert(semantic_check_relational(
         (RelationalOp)999,
@@ -28,7 +35,7 @@ int main(void)
 
     assert(result == TYPE_UNKNOWN);
 
-    // 3. NULL misto ukazatele na vysledek
+    /* 3. Ověří odmítnutí ukazatele NULL místo výsledného typu. */
     assert(semantic_check_arithmetic(
         OP_ADD,
         TYPE_INT,
@@ -43,7 +50,7 @@ int main(void)
         NULL
     ) == SEMANTIC_INTERNAL_ERROR);
 
-    // 4. Neplatna kombinace Int + String
+    /* 4. Ověří odmítnutí nekompatibilní operace Int + String. */
     result = TYPE_DOUBLE;
     assert(semantic_check_arithmetic(
         OP_ADD,
@@ -54,7 +61,7 @@ int main(void)
 
     assert(result == TYPE_UNKNOWN);
 
-    // 5. Nepovolene typy ve vyrazech
+    /* 5. Ověří odmítnutí nepovoleného typu Unit v aritmetickém výrazu. */
     result = TYPE_INT;
     assert(semantic_check_arithmetic(
         OP_MUL,
@@ -65,7 +72,7 @@ int main(void)
 
     assert(result == TYPE_UNKNOWN);
 
-    // 6. Neplatne porovnani String < Int
+    /* 6. Ověří odmítnutí nekompatibilního porovnání String < Int. */
     result = TYPE_STRING;
     assert(semantic_check_relational(
         OP_LT,
@@ -76,7 +83,7 @@ int main(void)
 
     assert(result == TYPE_UNKNOWN);
 
-    // 7. Nezname typy
+    /* 7. Ověří odmítnutí porovnání operandů s neznámými typy. */
     result = TYPE_INT;
     assert(semantic_check_relational(
         OP_EQ,
@@ -87,7 +94,7 @@ int main(void)
 
     assert(result == TYPE_UNKNOWN);
 
-    // 8. Spravna aritmetika
+    /* 8. Ověří platnou aritmetickou operaci s výsledným typem Double. */
     assert(semantic_check_arithmetic(
         OP_ADD,
         TYPE_INT,
@@ -97,7 +104,7 @@ int main(void)
 
     assert(result == TYPE_DOUBLE);
 
-    // 9. Spravne porovnani
+    /* 9. Ověří platné relační porovnání s výsledným typem Boolean. */
     assert(semantic_check_relational(
         OP_LT,
         TYPE_INT,

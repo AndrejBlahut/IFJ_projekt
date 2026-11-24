@@ -1,10 +1,16 @@
+/*
+ * Ověřuje správné zastínění proměnných při sémantické analýze AST.
+ * Testuje lokální deklaraci proměnné se stejným názvem uvnitř větve if.
+ * Kontroluje, že lokální proměnná může mít jiný datový typ
+ * a že po opuštění bloku zůstane původní proměnná nezměněná.
+ */
 #include "semantic.h"
 #include "ast.h"
 
 #include <assert.h>
 #include <stdio.h>
 
-/* Vytvori celo ciselny literal. */
+/* Vytvoří celočíselný literál s požadovanou hodnotou. */
 static AstNode *make_int(int value)
 {
     AstNode *node = ast_create(AST_INT, 1, 0);
@@ -14,7 +20,7 @@ static AstNode *make_int(int value)
     return node;
 }
 
-/* Vytvori odkaz na promennou. */
+/* Vytvoří uzel AST představující odkaz na proměnnou. */
 static AstNode *make_identifier(const char *name)
 {
     AstNode *node = ast_create(AST_IDENTIFIER, 1, 0);
@@ -24,7 +30,7 @@ static AstNode *make_identifier(const char *name)
     return node;
 }
 
-/* Vytvori deklaraci promenne. */
+/* Vytvoří deklaraci neměnné proměnné s odvozeným datovým typem. */
 static AstNode *make_declaration(
     const char *name,
     AstNode *initializer)
@@ -40,7 +46,7 @@ static AstNode *make_declaration(
     return node;
 }
 
-/* Vytvori blok s hodnotou Unit. */
+/* Vytvoří blok obsahující hodnotu Unit. */
 static AstNode *make_unit_block(void)
 {
     AstNode *block = ast_create(AST_BLOCK, 1, 0);
@@ -53,7 +59,7 @@ static AstNode *make_unit_block(void)
     return block;
 }
 
-/* Vytvori podminku x > 5. */
+/* Vytvoří podmínku x > 5 pro testované větvení if. */
 static AstNode *make_condition(void)
 {
     AstNode *node = ast_create(AST_BINARY, 1, 0);
@@ -66,27 +72,35 @@ static AstNode *make_condition(void)
     return node;
 }
 
-/* Vytvori vetev s lokalnim stinenim promenne x. */
+/*
+ * Vytvoří větev if s lokální proměnnou x typu String.
+ * Tato proměnná zastíní vnější proměnnou x typu Int.
+ * Volání print ověřuje použití lokální proměnné uvnitř bloku.
+ */
 static AstNode *make_then_block(void)
 {
     AstNode *block = ast_create(AST_BLOCK, 1, 0);
     assert(block != NULL);
 
+    /* Připraví prázdný řetězcový literál pro lokální proměnnou. */
     AstNode *text = ast_create(AST_STRING, 1, 0);
     assert(text != NULL);
 
     text->as.string_literal.data = NULL;
     text->as.string_literal.length = 0;
 
+    /* Deklaruje lokální proměnnou x se zastíněním vnější deklarace. */
     assert(ast_append(
         block,
         make_declaration("x", text)
     ));
 
+    /* Připraví volání vestavěné funkce print. */
     AstNode *call = ast_create(AST_CALL, 1, 0);
     assert(call != NULL);
     assert(ast_set_name(call, "print"));
 
+    /* Předá funkci print lokální proměnnou x. */
     assert(ast_append(
         call,
         make_identifier("x")
@@ -97,7 +111,11 @@ static AstNode *make_then_block(void)
     return block;
 }
 
-/* Vytvori funkci s prekrytim promenne v if. */
+/*
+ * Vytvoří funkci kontrola s vnější proměnnou x typu Int.
+ * Uvnitř větve if deklaruje nové x typu String.
+ * Po skončení podmínky znovu použije původní x typu Int.
+ */
 static AstNode *make_function(void)
 {
     AstNode *function = ast_create(AST_FUNCTION, 1, 0);
@@ -110,11 +128,13 @@ static AstNode *make_function(void)
     AstNode *body = ast_create(AST_BLOCK, 1, 0);
     assert(body != NULL);
 
+    /* Deklaruje vnější proměnnou x s hodnotou 10. */
     assert(ast_append(
         body,
         make_declaration("x", make_int(10))
     ));
 
+    /* Sestaví podmínku if s lokálním zastíněním proměnné x. */
     AstNode *if_node = ast_create(AST_IF, 1, 0);
     assert(if_node != NULL);
 
@@ -124,7 +144,10 @@ static AstNode *make_function(void)
 
     assert(ast_append(body, if_node));
 
-    /* Puvodni x musi zustat typu Int. */
+    /*
+     * Po skončení větve if musí být opět dostupné původní x.
+     * Jeho datový typ musí zůstat Int.
+     */
     assert(ast_append(
         body,
         make_identifier("x")
@@ -134,7 +157,7 @@ static AstNode *make_function(void)
     return function;
 }
 
-/* Vytvori povinnou vstupni funkci. */
+/* Vytvoří povinnou vstupní funkci main s návratovým typem Unit. */
 static AstNode *make_main(void)
 {
     AstNode *function = ast_create(AST_FUNCTION, 1, 0);
@@ -149,17 +172,20 @@ static AstNode *make_main(void)
     return function;
 }
 
-/* Overi spravne stineni promenne v AST. */
+/* Ověří správné zastínění proměnné při sémantické analýze programu. */
 int main(void)
 {
+    /* Vytvoří program obsahující funkce kontrola a main. */
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
     assert(program != NULL);
 
     assert(ast_append(program, make_function()));
     assert(ast_append(program, make_main()));
 
+    /* Spustí sémantickou analýzu připraveného AST. */
     SemanticResult result = semantic_analyze_program(program);
 
+    /* Při neúspěchu vypíše skutečný návratový kód analýzy. */
     if (result != SEMANTIC_OK) {
         fprintf(
             stderr,
@@ -168,8 +194,10 @@ int main(void)
         );
     }
 
+    /* Ověří, že zastínění proměnné nevyvolalo sémantickou chybu. */
     assert(result == SEMANTIC_OK);
 
+    /* Uvolní paměť použitou pro celý abstraktní syntaktický strom. */
     ast_destroy(program);
 
     printf("Test stineni promenne prosel!\n");

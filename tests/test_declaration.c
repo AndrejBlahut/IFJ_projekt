@@ -1,3 +1,10 @@
+/*
+ * Ověřuje sémantickou kontrolu deklarací proměnných.
+ * Testuje správnou deklaraci, duplicitní názvy a odvozování
+ * datových typů z inicializačních výrazů.
+ * Kontroluje povolený implicitní převod Int na Double
+ * a odmítnutí nekompatibilních datových typů.
+ */
 #include "semantic.h"
 #include <assert.h>
 #include <stdio.h>
@@ -6,32 +13,32 @@ int main(void) {
     Scope *scope = scope_create(NULL);
     assert(scope != NULL);
 
-    // Spravna deklarace
+    /* Ověří správnou deklaraci proměnné typu Int. */
     assert(semantic_declare_variable(
         scope, "pocet", TYPE_INT, TYPE_INT, true
     ) == SEMANTIC_OK);
 
-    // Duplicitni deklarace
+    /* Ověří odmítnutí duplicitní deklarace stejné proměnné. */
     assert(semantic_declare_variable(
         scope, "pocet", TYPE_INT, TYPE_INT, false
     ) == SEMANTIC_REDEFINITION);
 
-    // Odvozeni typu
+    /* Ověří odvození datového typu String z inicializačního výrazu. */
     assert(semantic_declare_variable(
         scope, "jmeno", TYPE_UNKNOWN, TYPE_STRING, false
     ) == SEMANTIC_OK);
 
-    // Povoleny prevod Int na Double
+    /* Ověří povolený implicitní převod Int na Double. */
     assert(semantic_declare_variable(
         scope, "cislo", TYPE_DOUBLE, TYPE_INT, true
     ) == SEMANTIC_OK);
 
-    // Nekompatibilni typ
+    /* Ověří odmítnutí nekompatibilních typů Int a String. */
     assert(semantic_declare_variable(
         scope, "chyba", TYPE_INT, TYPE_STRING, true
     ) == SEMANTIC_TYPE_ERROR);
 
-    // Kontrola odvozeneho typu
+    /* Ověří správné uložení odvozeného typu proměnné jmeno. */
     AVLNode *found = scope_search(scope, "jmeno");
 
     assert(found != NULL);

@@ -1,35 +1,42 @@
+/*
+ * Ověřuje pravidla pro povinné uvedení návratového typu funkce.
+ * Testuje kombinace explicitního návratového typu, příkazu return
+ * a rekurzivního volání funkce.
+ * Kontroluje správné přijetí platných kombinací a odmítnutí
+ * funkcí, které vyžadují explicitní návratový typ.
+ */
 #include "semantic.h"
 #include <assert.h>
 #include <stdio.h>
 
 int main(void)
 {
-    // Funkce bez rekurze a return nepotrebuje explicitni typ.
+    /* Funkce bez rekurze a příkazu return nepotřebuje explicitní typ. */
     assert(semantic_check_function_return_requirement(
         false, false, false
     ) == SEMANTIC_OK);
 
-    // Funkce s return a explicitnim typem.
+    /* Funkce s příkazem return a explicitním návratovým typem je platná. */
     assert(semantic_check_function_return_requirement(
         true, true, false
     ) == SEMANTIC_OK);
 
-    // Return bez explicitniho navratoveho typu.
+    /* Příkaz return bez explicitního návratového typu způsobí typovou chybu. */
     assert(semantic_check_function_return_requirement(
         false, true, false
     ) == SEMANTIC_TYPE_ERROR);
 
-    // Rekurze bez explicitniho navratoveho typu.
+    /* Rekurze bez explicitního návratového typu způsobí typovou chybu. */
     assert(semantic_check_function_return_requirement(
         false, false, true
     ) == SEMANTIC_TYPE_ERROR);
 
-    // Rekurze s explicitnim navratovym typem.
+    /* Rekurze s explicitním návratovým typem je povolena. */
     assert(semantic_check_function_return_requirement(
         true, false, true
     ) == SEMANTIC_OK);
 
-    // Rekurze a return s explicitnim typem.
+    /* Kombinace rekurze a příkazu return s explicitním typem je platná. */
     assert(semantic_check_function_return_requirement(
         true, true, true
     ) == SEMANTIC_OK);

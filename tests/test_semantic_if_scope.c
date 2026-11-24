@@ -1,10 +1,17 @@
+/*
+ * Ověřuje správnou práci s rozsahem platnosti proměnných v podmínce if.
+ * Testuje deklaraci lokální proměnné před podmínkou a její použití
+ * v podmínkovém výrazu.
+ * Kontroluje, že sémantická analýza správně rozpozná dostupnou
+ * proměnnou a přijme program bez sémantické chyby.
+ */
 #include "semantic.h"
 #include "ast.h"
 
 #include <assert.h>
 #include <stdio.h>
 
-/* Vytvori ciselny literal. */
+/* Vytvoří celočíselný literál se zadanou hodnotou. */
 static AstNode *make_int(int value)
 {
     AstNode *node = ast_create(AST_INT, 1, 0);
@@ -14,7 +21,7 @@ static AstNode *make_int(int value)
     return node;
 }
 
-/* Vytvori odkaz na promennou. */
+/* Vytvoří uzel AST představující odkaz na proměnnou. */
 static AstNode *make_identifier(const char *name)
 {
     AstNode *node = ast_create(AST_IDENTIFIER, 1, 0);
@@ -24,7 +31,7 @@ static AstNode *make_identifier(const char *name)
     return node;
 }
 
-/* Vytvori blok s hodnotou Unit. */
+/* Vytvoří blok obsahující hodnotu Unit. */
 static AstNode *make_unit_block(void)
 {
     AstNode *block = ast_create(AST_BLOCK, 1, 0);
@@ -37,7 +44,7 @@ static AstNode *make_unit_block(void)
     return block;
 }
 
-/* Vytvori deklaraci val cislo = 10. */
+/* Vytvoří deklaraci neměnné proměnné val cislo = 10. */
 static AstNode *make_declaration(void)
 {
     AstNode *node = ast_create(AST_VAR_DECL, 1, 0);
@@ -51,7 +58,7 @@ static AstNode *make_declaration(void)
     return node;
 }
 
-/* Vytvori podminku cislo > 5. */
+/* Vytvoří podmínku cislo > 5 s odkazem na dříve deklarovanou proměnnou. */
 static AstNode *make_condition(void)
 {
     AstNode *node = ast_create(AST_BINARY, 1, 0);
@@ -64,7 +71,11 @@ static AstNode *make_condition(void)
     return node;
 }
 
-/* Vytvori funkci s lokalni promennou pred if. */
+/*
+ * Vytvoří funkci obsahující deklaraci lokální proměnné
+ * a následnou podmínku if, která tuto proměnnou používá.
+ * Obě větve podmínky obsahují hodnotu Unit.
+ */
 static AstNode *make_function(void)
 {
     AstNode *function = ast_create(AST_FUNCTION, 1, 0);
@@ -92,7 +103,7 @@ static AstNode *make_function(void)
     return function;
 }
 
-/* Vytvori vstupni funkci main. */
+/* Vytvoří povinnou vstupní funkci main s návratovým typem Unit. */
 static AstNode *make_main(void)
 {
     AstNode *function = ast_create(AST_FUNCTION, 1, 0);
@@ -107,7 +118,7 @@ static AstNode *make_main(void)
     return function;
 }
 
-/* Overi dostupnost promenne v podmince if. */
+/* Ověří dostupnost lokální proměnné v podmínce if. */
 int main(void)
 {
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
@@ -116,6 +127,7 @@ int main(void)
     assert(ast_append(program, make_function()));
     assert(ast_append(program, make_main()));
 
+    /* Spustí sémantickou analýzu vytvořeného programu. */
     SemanticResult result = semantic_analyze_program(program);
 
     if (result != SEMANTIC_OK) {
@@ -126,6 +138,7 @@ int main(void)
         );
     }
 
+    /* Ověří, že analýza proběhla bez sémantické chyby. */
     assert(result == SEMANTIC_OK);
 
     ast_destroy(program);
