@@ -80,5 +80,25 @@ void run_indentation_tests(void) {
     assert_sequence("Jednoradkovy blokovy komentar uprostred prikazu",
                     "val /* komentar */ x = 5\n",
                     seq_inline_bc, 6);
+    // Víceúrovňové vnoření (4 -> 8) a dvojitý DEDENT na konci souboru bez koncového \n
+    TokenType seq_multi_dedent[] = {
+        KW_DEF, TOKEN_ID, TOKEN_LPAREN, TOKEN_RPAREN, TOKEN_COLON, KW_UNIT, TOKEN_ASSIGN, TOKEN_EOL,
+        TOKEN_INDENT, KW_IF, TOKEN_ID, KW_THEN, TOKEN_EOL,
+        TOKEN_INDENT, TOKEN_ID, TOKEN_EOL,
+        TOKEN_DEDENT, TOKEN_DEDENT, TOKEN_EOF
+    };
+    assert_sequence("Vicenasobny INDENT a dvojity DEDENT pred EOF",
+                    "def f(): Unit =\n    if x then\n        y\n",
+                    seq_multi_dedent, 19);
+
+    // Prázdný soubor a soubor obsahující jen komentáře a prázdné řádky
+    TokenType seq_empty[] = {TOKEN_EOF};
+    assert_sequence("Prazdny soubor vraci pouze EOF", "", seq_empty, 1);
+    assert_sequence("Soubor jen s komentari vraci pouze EOF",
+                    "// radek 1\n   /* komentar */\n\n", seq_empty, 1);
+
+    // Chyba: úvodní odsazení hned na prvním řádku programu
+    assert_status("Chyba: uvodni odsazeni na zacatku souboru",
+                  "    val x = 1\n", LEX_ERROR);
 
 }

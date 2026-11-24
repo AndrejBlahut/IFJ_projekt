@@ -129,6 +129,7 @@ int scanner_init(Scanner *scanner, FILE *source) {
     scanner->paren_depth = 0;
     scanner->at_line_start = true;
     scanner->pending_dedents = 0;
+    scanner->first_token_seen = false;
 
     scanner->indent_capacity = 32;
     scanner->indent_stack = (int *)malloc(sizeof(int) * scanner->indent_capacity);
@@ -278,6 +279,12 @@ static int handle_indentation(Scanner *scanner, Token *token, bool *token_produc
         return SCANNER_OK;
     }
 
+      if (!scanner->first_token_seen) {
+      if (spaces > 0) {
+          return LEX_ERROR; // První příkaz v souboru nesmí být odsazený
+      }
+      scanner->first_token_seen = true;
+    }
 
 
     int current_indent = scanner->indent_stack[scanner->indent_top];

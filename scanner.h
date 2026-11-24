@@ -15,10 +15,11 @@ typedef struct {
     int line;
     int paren_depth;
     bool at_line_start;
+    int pending_dedents;
+    bool first_token_seen;
     int *indent_stack;
     int indent_top;
     int indent_capacity;
-    int pending_dedents;
 } Scanner;
 
 int scanner_init(Scanner *scanner, FILE *source);
