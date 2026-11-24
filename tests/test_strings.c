@@ -11,12 +11,15 @@ void run_string_tests(void) {
     assert_status("Chyba: neukonceny jednoradkovy retezec", "\"ahoj\n", LEX_ERROR);
     assert_status("Chyba: nepovolena escape sekvence (\\x)", "\"ahoj\\x\"\n", LEX_ERROR);
     assert_status("Chyba: neukonceny viceradkovy retezec", "\"\"\"ahoj", LEX_ERROR);
-    
+
     // Kontrola vyhodnocení escape sekvencí vs. doslovný víceřádkový řetězec
     assert_str_val("Hodnota escape sekvenci v retezci", "\"a\\nb\\tc\\\"\\\\\"\n", "a\nb\tc\"\\");
     assert_str_val("Hodnota doslovneho viceradkoveho retezce", "\"\"\"a\\nb\"\"\"\n", "a\\nb");
 
     // Chyba: znak mimo ASCII (např. znak s kódem 0xE1 / 'á' v Latin-1)
     assert_status("Chyba: znak mimo ASCII v retezci", "\"ahoj \xE1\"\n", LEX_ERROR);
+    
+    // Víceřádkový řetězec obsahující uvozovku těsně před uzavíracími """
+    assert_str_val("Viceradkovy retezec koncici 4 uvozovkami", "\"\"\"ahoj\"\"\"\"\n", "ahoj\"");
 
 }

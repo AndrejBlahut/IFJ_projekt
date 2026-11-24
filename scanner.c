@@ -970,9 +970,6 @@ int get_next_token(Scanner *scanner, Token *token) {
                     state = STATE_ML_QUOTE_1;
                 } else {
                     if (c == '\n') {
-                        scanner->line++;
-                    }
-                    if (c == '\n') {
                       scanner->line++;
                     } else if ((c < 32 && c != '\t' && c != '\r') || c > 126) {
                       buf_free(&buf);
@@ -1006,10 +1003,23 @@ int get_next_token(Scanner *scanner, Token *token) {
                     buf_free(&buf);
                     return LEX_ERROR;
                 } else if (c == '"') {
-                    // Konec víceřádkového řetězce """
-                    token->type = TOKEN_STRING_LIT;
-                    token->value.str_val = buf.data;
-                    return SCANNER_OK;
+                    int next = fgetc(scanner->source);
+                    if (next == '"') {
+                        // Čtvrtá (nebo další) uvozovka v řadě patří ještě do obsahu řetězce
+                        ungetc(next, scanner->source);
+                        if (buf_append(&buf, '"') != SCANNER_OK) {
+                            buf_free(&buf);
+                            return INTERNAL_ERROR;
+                        }
+                        // Zůstáváme ve STATE_ML_QUOTE_2 (máme stále dvě nepřiřazené uvozovky)
+                    } else {
+                        if (next != EOF) {
+                            ungetc(next, scanner->source);
+                        }
+                        token->type = TOKEN_STRING_LIT;
+                        token->value.str_val = buf.data;
+                        return SCANNER_OK;
+                    }
                 } else {
                     if (c == '\n') scanner->line++;
                     if (buf_append(&buf, '"') != SCANNER_OK || buf_append(&buf, '"') != SCANNER_OK ||
@@ -1020,6 +1030,7 @@ int get_next_token(Scanner *scanner, Token *token) {
                     state = STATE_MULTILINE_STR;
                 }
                 break;
+
 
 
         }

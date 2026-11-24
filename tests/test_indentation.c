@@ -119,5 +119,35 @@ void run_indentation_tests(void) {
     assert_sequence("Viceladkova podminka v zavorkach pred INDENT",
                     "if (\n    a > 0\n) then\n    x = 1\n",
                     seq_if_parens, 15);
+                    
+    // Vnořený blokový komentář + kód na dalším řádku + přesné číslo řádku
+    {
+        FILE *tmp = tmpfile();
+        fputs("/* r1\n   /* r2\n      r3 */\n   r4 */\nval x = 1\n", tmp);
+        rewind(tmp);
+        Scanner s;
+        scanner_init(&s, tmp);
+        Token t;
+        int res = get_next_token(&s, &t);
+        bool ok = (res == SCANNER_OK && t.type == KW_VAL && t.line == 5);
+        token_free(&t);
+        scanner_free(&s);
+        fclose(tmp);
+        if (ok) {
+            printf("[OK]    Pokracovani kodu a cislo radku za vnorenym komentarem\n");
+            tests_passed++;
+        } else {
+            printf("[CHYBA] Pokracovani kodu a cislo radku za vnorenym komentarem\n");
+            tests_failed++;
+        }
+    }
+
+    // Víceřádkový blokový komentář uvnitř kulatých závorek
+    TokenType seq_bc_in_parens[] = {
+        TOKEN_ID, TOKEN_LPAREN, TOKEN_ID, TOKEN_COMMA, TOKEN_ID, TOKEN_RPAREN, TOKEN_EOL, TOKEN_EOF
+    };
+    assert_sequence("Viceradkovy blokovy komentar uvnitr zavorek",
+                    "foo(\n    a,\n    /* r1\n       r2 */\n    b\n)\n",
+                    seq_bc_in_parens, 8);
 
 }
