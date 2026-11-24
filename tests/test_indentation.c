@@ -100,5 +100,24 @@ void run_indentation_tests(void) {
     // Chyba: úvodní odsazení hned na prvním řádku programu
     assert_status("Chyba: uvodni odsazeni na zacatku souboru",
                   "    val x = 1\n", LEX_ERROR);
+    // Vnořené kulaté závorky přes více řádků
+    TokenType seq_nested_calls[] = {
+        TOKEN_ID, TOKEN_LPAREN,
+        TOKEN_ID, TOKEN_LPAREN, TOKEN_ID, TOKEN_COMMA, TOKEN_ID, TOKEN_RPAREN,
+        TOKEN_RPAREN, TOKEN_EOL, TOKEN_EOF
+    };
+    assert_sequence("Vnorenene kulate zavorky pres vice radku",
+                    "foo(\n    bar(\n        a,\n        b\n    )\n)\n",
+                    seq_nested_calls, 11);
+
+    // Víceřádková podmínka v závorkách následovaná blokem INDENT/DEDENT
+    TokenType seq_if_parens[] = {
+        KW_IF, TOKEN_LPAREN, TOKEN_ID, TOKEN_GT, TOKEN_INT_LIT, TOKEN_RPAREN, KW_THEN, TOKEN_EOL,
+        TOKEN_INDENT, TOKEN_ID, TOKEN_ASSIGN, TOKEN_INT_LIT, TOKEN_EOL,
+        TOKEN_DEDENT, TOKEN_EOF
+    };
+    assert_sequence("Viceladkova podminka v zavorkach pred INDENT",
+                    "if (\n    a > 0\n) then\n    x = 1\n",
+                    seq_if_parens, 15);
 
 }
