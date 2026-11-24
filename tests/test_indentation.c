@@ -1,0 +1,123 @@
+#include "test_utils.h"
+
+void run_indentation_tests(void) {
+    printf("\n--- Testy odsazeni a komentaru ---\n");
+
+    // Platné zápisy (očekávaný kód SCANNER_OK)
+    TokenType seq_indent[] = {
+        KW_IF, TOKEN_ID, KW_THEN, TOKEN_EOL,
+        TOKEN_INDENT, TOKEN_ID, TOKEN_EOL,
+        TOKEN_DEDENT, TOKEN_EOF
+    };
+    assert_sequence("Zakladni INDENT a DEDENT", "if x then\n    y\n", seq_indent, 9);
+
+    TokenType seq_parens[] = {
+        TOKEN_ID, TOKEN_LPAREN, TOKEN_ID, TOKEN_COMMA, TOKEN_ID, TOKEN_RPAREN, TOKEN_EOL, TOKEN_EOF
+    };
+    assert_sequence("Kulate zavorky pres vice radku (ignoruje EOL)",
+                    "foo(\n    a,\n    b\n)\n", seq_parens, 8);
+
+    TokenType seq_nested_parens[] = {
+        KW_DEF, TOKEN_ID, TOKEN_LPAREN, TOKEN_RPAREN, TOKEN_COLON, KW_UNIT, TOKEN_ASSIGN, TOKEN_EOL,
+        TOKEN_INDENT, TOKEN_ID, TOKEN_LPAREN, TOKEN_ID, TOKEN_COMMA, TOKEN_ID, TOKEN_RPAREN, TOKEN_EOL,
+        TOKEN_DEDENT, TOKEN_EOF
+    };
+    assert_sequence("Zavorky pres vice radku uvnitr bloku",
+                    "def f(): Unit =\n    foo(\n        a,\n        b\n    )\n",
+                    seq_nested_parens, 18);
+
+    assert_status("Dva blokove komentare na stejnem radku",
+                  "/* r1\nr2 */ /* dalsi komentar */\nval x = 1\n", SCANNER_OK);
+
+    //Chybové zápisy (očekávaný kód LEX_ERROR)
+    assert_status("Chyba: tabulator na zacatku radku", "def f(): Unit =\n\tval x = 1\n", LEX_ERROR);
+    assert_status("Chyba: nekonzistentni dedent", "if x then\n    y\n  z\n", LEX_ERROR);
+    assert_status("Chyba: token po viceradkovem komentari", "/* r1\nr2 */ val x = 1\n", LEX_ERROR);
+    assert_status("Chyba: neukonceny vnoreny komentar", "/* a /* b */\n", LEX_ERROR);
+    assert_status("Chyba: spatne odsazeni uvnitr zavorek",
+                  "def f(): Unit =\n    foo(\n    a\n    )\n", LEX_ERROR);
+
+    // Ověření čísel řádků ve víceřádkovém výrazu v závorkách
+    {
+        FILE *tmp = tmpfile();
+        fputs("foo(\n    a,\n    b\n)\n", tmp);
+        rewind(tmp);
+        Scanner s;
+        scanner_init(&s, tmp);
+        Token t;
+        int expected_lines[] = {1, 1, 2, 2, 3, 4, 4, 5}; // foo, (, a, ,, b, ), EOL, EOF
+        bool lines_ok = true;
+        for (int i = 0; i < 8; i++) {
+            if (get_next_token(&s, &t) != SCANNER_OK || t.line != expected_lines[i]) {
+                lines_ok = false;
+            }
+            token_free(&t);
+        }
+        scanner_free(&s);
+        fclose(tmp);
+        if (lines_ok) {
+            printf("[OK]    Cislovani radku ve viceradkovem vyrazu\n");
+            tests_passed++;
+        } else {
+            printf("[CHYBA] Cislovani radku ve viceradkovem vyrazu\n");
+            tests_failed++;
+        }
+    }
+        // Blokový komentář na začátku odsazeného řádku nesmí vygenerovat falešný INDENT/DEDENT
+    TokenType seq_leading_bc[] = {
+        KW_VAL, TOKEN_ID, TOKEN_ASSIGN, TOKEN_INT_LIT, TOKEN_EOL,
+        KW_VAL, TOKEN_ID, TOKEN_ASSIGN, TOKEN_INT_LIT, TOKEN_EOL,
+        TOKEN_EOF
+    };
+    assert_sequence("Blokovy komentar na zacatku odsazeneho radku",
+                    "val a = 1\n    /* komentar bez kodu */\nval b = 2\n",
+                    seq_leading_bc, 11);
+
+    // Jednořádkový blokový komentář uprostřed výrazu
+    TokenType seq_inline_bc[] = {
+        KW_VAL, TOKEN_ID, TOKEN_ASSIGN, TOKEN_INT_LIT, TOKEN_EOL, TOKEN_EOF
+    };
+    assert_sequence("Jednoradkovy blokovy komentar uprostred prikazu",
+                    "val /* komentar */ x = 5\n",
+                    seq_inline_bc, 6);
+    // Víceúrovňové vnoření (4 -> 8) a dvojitý DEDENT na konci souboru bez koncového \n
+    TokenType seq_multi_dedent[] = {
+        KW_DEF, TOKEN_ID, TOKEN_LPAREN, TOKEN_RPAREN, TOKEN_COLON, KW_UNIT, TOKEN_ASSIGN, TOKEN_EOL,
+        TOKEN_INDENT, KW_IF, TOKEN_ID, KW_THEN, TOKEN_EOL,
+        TOKEN_INDENT, TOKEN_ID, TOKEN_EOL,
+        TOKEN_DEDENT, TOKEN_DEDENT, TOKEN_EOF
+    };
+    assert_sequence("Vicenasobny INDENT a dvojity DEDENT pred EOF",
+                    "def f(): Unit =\n    if x then\n        y\n",
+                    seq_multi_dedent, 19);
+
+    // Prázdný soubor a soubor obsahující jen komentáře a prázdné řádky
+    TokenType seq_empty[] = {TOKEN_EOF};
+    assert_sequence("Prazdny soubor vraci pouze EOF", "", seq_empty, 1);
+    assert_sequence("Soubor jen s komentari vraci pouze EOF",
+                    "// radek 1\n   /* komentar */\n\n", seq_empty, 1);
+
+    // Chyba: úvodní odsazení hned na prvním řádku programu
+    assert_status("Chyba: uvodni odsazeni na zacatku souboru",
+                  "    val x = 1\n", LEX_ERROR);
+    // Vnořené kulaté závorky přes více řádků
+    TokenType seq_nested_calls[] = {
+        TOKEN_ID, TOKEN_LPAREN,
+        TOKEN_ID, TOKEN_LPAREN, TOKEN_ID, TOKEN_COMMA, TOKEN_ID, TOKEN_RPAREN,
+        TOKEN_RPAREN, TOKEN_EOL, TOKEN_EOF
+    };
+    assert_sequence("Vnorenene kulate zavorky pres vice radku",
+                    "foo(\n    bar(\n        a,\n        b\n    )\n)\n",
+                    seq_nested_calls, 11);
+
+    // Víceřádková podmínka v závorkách následovaná blokem INDENT/DEDENT
+    TokenType seq_if_parens[] = {
+        KW_IF, TOKEN_LPAREN, TOKEN_ID, TOKEN_GT, TOKEN_INT_LIT, TOKEN_RPAREN, KW_THEN, TOKEN_EOL,
+        TOKEN_INDENT, TOKEN_ID, TOKEN_ASSIGN, TOKEN_INT_LIT, TOKEN_EOL,
+        TOKEN_DEDENT, TOKEN_EOF
+    };
+    assert_sequence("Viceladkova podminka v zavorkach pred INDENT",
+                    "if (\n    a > 0\n) then\n    x = 1\n",
+                    seq_if_parens, 15);
+
+}
