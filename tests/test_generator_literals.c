@@ -4,6 +4,16 @@
  * speciálních znaků v řetězcových konstantách.
  * Kontroluje také odmítnutí neplatného řetězcového literálu.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje správné formátování celočíselných a
+ * desetinných literálů. Testuje převod čísel do formátu IFJcode26 a
+ * escapování speciálních znaků v řetězcových konstantách. Kontroluje také
+ * odmítnutí neplatného řetězcového literálu. použij třeba
+ * generator_format_int_literal, generator_format_float_literal,
+ * generator_init.
+ */
 #include "../generator.h"
 #include "generator_test_common.h"
 

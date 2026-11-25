@@ -5,6 +5,15 @@
  * Kontroluje přítomnost potřebných volání a připravuje
  * vygenerovaný IFJcode26 pro spuštění v interpretu.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje generování programu s vestavěnými
+ * vstupními funkcemi. Testuje volání readLine, readInt a readDouble včetně
+ * vnořeného převodu toInt(readDouble()). Kontroluje přítomnost potřebných
+ * volání a připravuje vygenerovaný IFJcode26 pro spuštění v interpretu.
+ * použij třeba generator_init, generator_emit_program, generator_destroy.
+ */
 #include "../generator.h"
 
 #include <stdio.h>
@@ -15,19 +24,14 @@
 static void check(int condition, const char *message)
 {
     if (!condition) {
-        fprintf(stderr,
-                "test_generator_builtin_input_runtime: %s\n",
-                message);
+        fprintf(stderr, "test_generator_builtin_input_runtime: %s\n", message);
         exit(1);
     }
 }
 
 /* Inicializuje uzel AST představující volání funkce. */
-static void init_call(
-    AstNode *node,
-    char *name,
-    AstNode **arguments,
-    size_t count)
+static void init_call(AstNode *node, char *name, AstNode **arguments,
+                      size_t count)
 {
     node->kind = AST_CALL;
     node->as.call.name = name;
@@ -36,11 +40,7 @@ static void init_call(
 }
 
 /* Inicializuje deklaraci proměnné s určeným typem a hodnotou. */
-static void init_decl(
-    AstNode *node,
-    char *name,
-    DataType type,
-    AstNode *value)
+static void init_decl(AstNode *node, char *name, DataType type, AstNode *value)
 {
     node->kind = AST_VAR_DECL;
     node->as.var_decl.name = name;
@@ -64,19 +64,11 @@ int main(void)
     AstNode decl_number = {0};
     AstNode decl_converted = {0};
 
-    AstNode *to_int_args[] = {
-        &read_double
-    };
+    AstNode *to_int_args[] = {&read_double};
 
-    AstNode *statements[] = {
-        &decl_line,
-        &decl_number,
-        &decl_converted
-    };
+    AstNode *statements[] = {&decl_line, &decl_number, &decl_converted};
 
-    AstNode *functions[] = {
-        &main_function
-    };
+    AstNode *functions[] = {&main_function};
 
     Generator generator;
     FILE *temporary;
@@ -88,15 +80,13 @@ int main(void)
     const char *main_label;
     const char *main_end;
 
-    const char *path =
-        "build/tests/generated_builtin_input.ifjcode26";
+    const char *path = "build/tests/generated_builtin_input.ifjcode26";
 
-    const char *writes =
-        "WRITE LF@line\n"
-        "WRITE string@\\124\n"
-        "WRITE LF@number\n"
-        "WRITE string@\\124\n"
-        "WRITE LF@converted\n";
+    const char *writes = "WRITE LF@line\n"
+                         "WRITE string@\\124\n"
+                         "WRITE LF@number\n"
+                         "WRITE string@\\124\n"
+                         "WRITE LF@converted\n";
 
     /*
      * Sestaví AST testovaného programu:
@@ -105,39 +95,20 @@ int main(void)
      * var number: Int = readInt()
      * var converted: Int = toInt(readDouble())
      */
-    init_call(
-        &read_line, "readLine", NULL, 0);
+    init_call(&read_line, "readLine", NULL, 0);
 
-    init_call(
-        &read_int, "readInt", NULL, 0);
+    init_call(&read_int, "readInt", NULL, 0);
 
-    init_call(
-        &read_double, "readDouble", NULL, 0);
+    init_call(&read_double, "readDouble", NULL, 0);
 
-    init_call(
-        &to_int, "toInt", to_int_args, 1);
+    init_call(&to_int, "toInt", to_int_args, 1);
 
     /* Připraví deklarace proměnných s výsledky volání. */
-    init_decl(
-        &decl_line,
-        "line",
-        TYPE_STRING,
-        &read_line
-    );
+    init_decl(&decl_line, "line", TYPE_STRING, &read_line);
 
-    init_decl(
-        &decl_number,
-        "number",
-        TYPE_INT,
-        &read_int
-    );
+    init_decl(&decl_number, "number", TYPE_INT, &read_int);
 
-    init_decl(
-        &decl_converted,
-        "converted",
-        TYPE_INT,
-        &to_int
-    );
+    init_decl(&decl_converted, "converted", TYPE_INT, &to_int);
 
     /* Sestaví tělo funkce main ze tří deklarací proměnných. */
     main_body.kind = AST_BLOCK;
@@ -159,101 +130,52 @@ int main(void)
     temporary = tmpfile();
     check(temporary != NULL, "tmpfile selhal");
 
-    check(
-        generator_init(&generator, temporary) == 0,
-        "generator_init selhal"
-    );
+    check(generator_init(&generator, temporary) == 0, "generator_init selhal");
 
     {
-        int result = generator_emit_program(
-            &generator, &program);
+        int result = generator_emit_program(&generator, &program);
 
         generator_destroy(&generator);
 
-        check(
-            result == 0,
-            "generator_emit_program selhal"
-        );
+        check(result == 0, "generator_emit_program selhal");
     }
 
     /* Načte vygenerovaný program do paměti pro následné kontroly. */
-    check(
-        fflush(temporary) == 0 &&
-        fseek(temporary, 0, SEEK_SET) == 0,
-        "nelze cist vystup"
-    );
+    check(fflush(temporary) == 0 && fseek(temporary, 0, SEEK_SET) == 0,
+          "nelze cist vystup");
 
-    length = fread(
-        output,
-        1,
-        sizeof(output) - 1,
-        temporary
-    );
+    length = fread(output, 1, sizeof(output) - 1, temporary);
 
-    check(
-        !ferror(temporary),
-        "chyba pri cteni vystupu"
-    );
+    check(!ferror(temporary), "chyba pri cteni vystupu");
 
-    check(
-        length < sizeof(output) - 1 ||
-        fgetc(temporary) == EOF,
-        "vystup je prilis dlouhy"
-    );
+    check(length < sizeof(output) - 1 || fgetc(temporary) == EOF,
+          "vystup je prilis dlouhy");
 
     output[length] = '\0';
 
-    check(
-        fclose(temporary) == 0,
-        "fclose selhal"
-    );
+    check(fclose(temporary) == 0, "fclose selhal");
 
     /*
      * Ověří přítomnost všech tří vstupních funkcí
      * a vnořeného volání funkce toInt.
      */
-    check(
-        strstr(
-            output, "CALL %builtin_readLine\n") != NULL,
-        "chybi readLine"
-    );
+    check(strstr(output, "CALL %builtin_readLine\n") != NULL, "chybi readLine");
 
-    check(
-        strstr(
-            output, "CALL %builtin_readInt\n") != NULL,
-        "chybi readInt"
-    );
+    check(strstr(output, "CALL %builtin_readInt\n") != NULL, "chybi readInt");
 
-    check(
-        strstr(
-            output, "CALL %builtin_readDouble\n") != NULL,
-        "chybi readDouble"
-    );
+    check(strstr(output, "CALL %builtin_readDouble\n") != NULL,
+          "chybi readDouble");
 
-    check(
-        strstr(
-            output, "CALL %builtin_toInt\n") != NULL,
-        "chybi toInt"
-    );
+    check(strstr(output, "CALL %builtin_toInt\n") != NULL, "chybi toInt");
 
     /* Vyhledá začátek a konec vygenerované funkce main. */
-    main_label = strstr(
-        output, "LABEL %main\n"
-    );
+    main_label = strstr(output, "LABEL %main\n");
 
-    check(
-        main_label != NULL,
-        "chybi funkce main"
-    );
+    check(main_label != NULL, "chybi funkce main");
 
-    main_end = strstr(
-        main_label, "POPFRAME\nRETURN\n"
-    );
+    main_end = strstr(main_label, "POPFRAME\nRETURN\n");
 
-    check(
-        main_end != NULL,
-        "chybi konec main"
-    );
+    check(main_end != NULL, "chybi konec main");
 
     /*
      * Pro běhový test vloží před konec funkce main
@@ -262,46 +184,24 @@ int main(void)
      */
     output_file = fopen(path, "wb");
 
-    check(
-        output_file != NULL,
-        "nelze vytvorit vystupni soubor"
-    );
+    check(output_file != NULL, "nelze vytvorit vystupni soubor");
 
     {
-        size_t prefix_length =
-            (size_t)(main_end - output);
+        size_t prefix_length = (size_t)(main_end - output);
 
-        check(
-            fwrite(
-                output,
-                1,
-                prefix_length,
-                output_file
-            ) == prefix_length,
-            "chyba zapisu programu"
-        );
+        check(fwrite(output, 1, prefix_length, output_file) == prefix_length,
+              "chyba zapisu programu");
     }
 
-    check(
-        fputs(writes, output_file) >= 0,
-        "chyba zapisu WRITE"
-    );
+    check(fputs(writes, output_file) >= 0, "chyba zapisu WRITE");
 
-    check(
-        fputs(main_end, output_file) >= 0,
-        "chyba zapisu konce programu"
-    );
+    check(fputs(main_end, output_file) >= 0, "chyba zapisu konce programu");
 
-    check(
-        fclose(output_file) == 0,
-        "chyba uzavreni souboru"
-    );
+    check(fclose(output_file) == 0, "chyba uzavreni souboru");
 
     puts("test_generator_builtin_input_runtime: OK");
-    puts(
-        "Vystup: "
-        "build/tests/generated_builtin_input.ifjcode26"
-    );
+    puts("Vystup: "
+         "build/tests/generated_builtin_input.ifjcode26");
 
     return 0;
 }

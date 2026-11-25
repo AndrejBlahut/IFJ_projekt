@@ -4,6 +4,16 @@
  * Kontroluje také práci s proměnnými v cyklu while a jejich přiřazování.
  * Vygenerovaný IFJcode26 porovnává s očekávaným výstupem.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje generování proměnných a jejich rozsah
+ * platnosti ve vnořených blocích. Testuje zastínění proměnných se stejným
+ * názvem v podmínkách if/else. Kontroluje také práci s proměnnými v cyklu
+ * while a jejich přiřazování. Vygenerovaný IFJcode26 porovnává s očekávaným
+ * výstupem. použij třeba generator_init, generator_emit_program,
+ * generator_destroy.
+ */
 #include "../generator.h"
 #include "generator_test_common.h"
 
@@ -12,38 +22,37 @@
 int main(void)
 {
     /* Očekávaný výstup generátoru pro program s vnořenými bloky. */
-    static const char expected[] =
-        ".IFJcode26\n"
-        "CREATEFRAME\n"
-        "CALL %main\n"
-        "EXIT int@0\n"
-        "LABEL %main\n"
-        "PUSHFRAME\n"
-        "DEFVAR LF@a\n"
-        "MOVE LF@a int@1\n"
-        "DEFVAR LF@%tmp0\n"
-        "DEFVAR LF@%tmp1\n"
-        "DEFVAR LF@%tmp2\n"
-        "LT LF@%tmp0 LF@a int@5\n"
-        "JUMPIFEQ %label0 LF@%tmp0 bool@false\n"
-        "MOVE LF@%tmp1 int@20\n"
-        "MOVE LF@%tmp1 int@21\n"
-        "JUMP %label1\n"
-        "LABEL %label0\n"
-        "MOVE LF@%tmp2 int@30\n"
-        "LABEL %label1\n"
-        "MOVE LF@a int@9\n"
-        "DEFVAR LF@%tmp3\n"
-        "DEFVAR LF@%tmp4\n"
-        "LABEL %label2\n"
-        "LT LF@%tmp3 LF@a int@10\n"
-        "JUMPIFEQ %label3 LF@%tmp3 bool@false\n"
-        "MOVE LF@%tmp4 int@5\n"
-        "ADD LF@a LF@a LF@%tmp4\n"
-        "JUMP %label2\n"
-        "LABEL %label3\n"
-        "POPFRAME\n"
-        "RETURN\n";
+    static const char expected[] = ".IFJcode26\n"
+                                   "CREATEFRAME\n"
+                                   "CALL %main\n"
+                                   "EXIT int@0\n"
+                                   "LABEL %main\n"
+                                   "PUSHFRAME\n"
+                                   "DEFVAR LF@a\n"
+                                   "MOVE LF@a int@1\n"
+                                   "DEFVAR LF@%tmp0\n"
+                                   "DEFVAR LF@%tmp1\n"
+                                   "DEFVAR LF@%tmp2\n"
+                                   "LT LF@%tmp0 LF@a int@5\n"
+                                   "JUMPIFEQ %label0 LF@%tmp0 bool@false\n"
+                                   "MOVE LF@%tmp1 int@20\n"
+                                   "MOVE LF@%tmp1 int@21\n"
+                                   "JUMP %label1\n"
+                                   "LABEL %label0\n"
+                                   "MOVE LF@%tmp2 int@30\n"
+                                   "LABEL %label1\n"
+                                   "MOVE LF@a int@9\n"
+                                   "DEFVAR LF@%tmp3\n"
+                                   "DEFVAR LF@%tmp4\n"
+                                   "LABEL %label2\n"
+                                   "LT LF@%tmp3 LF@a int@10\n"
+                                   "JUMPIFEQ %label3 LF@%tmp3 bool@false\n"
+                                   "MOVE LF@%tmp4 int@5\n"
+                                   "ADD LF@a LF@a LF@%tmp4\n"
+                                   "JUMP %label2\n"
+                                   "LABEL %label3\n"
+                                   "POPFRAME\n"
+                                   "RETURN\n";
 
     /* Připraví uzly AST pro deklarace, podmínky a přiřazení. */
     AstNode initial = {0}, outer = {0};
@@ -61,14 +70,10 @@ int main(void)
     AstNode body = {0}, function = {0}, program = {0};
 
     /* Sestaví seznamy příkazů pro jednotlivé bloky programu. */
-    AstNode *then_statements[] = {
-        &inner, &inner_assign
-    };
+    AstNode *then_statements[] = {&inner, &inner_assign};
     AstNode *else_statements[] = {&other};
     AstNode *while_statements[] = {&b, &while_assign};
-    AstNode *statements[] = {
-        &outer, &if_node, &outer_assign, &while_node
-    };
+    AstNode *statements[] = {&outer, &if_node, &outer_assign, &while_node};
     AstNode *functions[] = {&function};
 
     Generator generator;
@@ -213,8 +218,7 @@ int main(void)
     program.as.program.count = 1;
 
     /* Vygeneruje IFJcode26 z připraveného AST. */
-    if (file == NULL ||
-        generator_init(&generator, file) != 0 ||
+    if (file == NULL || generator_init(&generator, file) != 0 ||
         generator_emit_program(&generator, &program) != 0) {
         generator_test_fail("scope generation failed");
     }

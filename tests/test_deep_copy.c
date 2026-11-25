@@ -5,6 +5,15 @@
  * Kontroluje také zachování datových typů parametrů
  * po změně původních hodnot.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * napiš mi test v C na tohle: Ověřuje hluboké kopírování
+ * symbolů při vkládání do tabulky symbolů. Testuje nezávislost uložených
+ * názvů funkcí a parametrů na původních řetězcích v paměti volajícího.
+ * Kontroluje také zachování datových typů parametrů po změně původních
+ * hodnot. použij třeba scope_create, scope_insert, scope_search.
+ */
 #include "symtable.h"
 #include <assert.h>
 #include <stdio.h>
@@ -20,10 +29,7 @@ int main(void)
     char param1_name[] = "prvni";
     char param2_name[] = "druhy";
 
-    FunctionParam params[] = {
-        {param1_name, TYPE_INT},
-        {param2_name, TYPE_INT}
-    };
+    FunctionParam params[] = {{param1_name, TYPE_INT}, {param2_name, TYPE_INT}};
 
     Symbol function = {0};
     function.kind = SYMBOL_FUNCTION;
@@ -32,9 +38,7 @@ int main(void)
     function.return_type = TYPE_INT;
 
     /* Vloží funkci do tabulky symbolů. */
-    assert(scope_insert(
-        global, function_name, &function
-    ) == SYMTABLE_OK);
+    assert(scope_insert(global, function_name, &function) == SYMTABLE_OK);
 
     /* Změní původní řetězce po vložení funkce. */
     strcpy(function_name, "xxxxxx");
@@ -48,13 +52,9 @@ int main(void)
     assert(node->symbol.kind == SYMBOL_FUNCTION);
     assert(node->symbol.param_count == 2);
 
-    assert(strcmp(
-        node->symbol.params[0].name, "prvni"
-    ) == 0);
+    assert(strcmp(node->symbol.params[0].name, "prvni") == 0);
 
-    assert(strcmp(
-        node->symbol.params[1].name, "druhy"
-    ) == 0);
+    assert(strcmp(node->symbol.params[1].name, "druhy") == 0);
 
     /* Změní datový typ parametru v původním poli. */
     params[0].type = TYPE_STRING;

@@ -4,6 +4,15 @@
  * hodnoty a její výpis pomocí instrukce WRITE.
  * Vygenerovaný IFJcode26 ukládá pro spuštění v interpretu.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje generování programu s vestavěnou
+ * funkcí strLength. Testuje předání řetězcového argumentu, získání návratové
+ * hodnoty a její výpis pomocí instrukce WRITE. Vygenerovaný IFJcode26 ukládá
+ * pro spuštění v interpretu. použij třeba generator_init,
+ * generator_emit_header, generator_emit_createframe.
+ */
 #include "../generator.h"
 
 #include <stdio.h>
@@ -13,10 +22,7 @@ int main(void)
     Generator generator;
 
     /* Otevře soubor pro uložení vygenerovaného programu. */
-    FILE *output = fopen(
-        "build/tests/generated_builtin.ifjcode26",
-        "w"
-    );
+    FILE *output = fopen("build/tests/generated_builtin.ifjcode26", "w");
 
     if (output == NULL) {
         fprintf(stderr, "Nelze otevrit vystupni soubor\n");
@@ -50,11 +56,9 @@ int main(void)
 
         generator_emit_createframe(&generator) != 0 ||
         generator_emit_defvar(&generator, "TF", "arg0") != 0 ||
-        generator_emit_move(
-            &generator, "TF@arg0", "string@ahoj") != 0 ||
+        generator_emit_move(&generator, "TF@arg0", "string@ahoj") != 0 ||
 
-        generator_emit_call(
-            &generator, "%builtin_strLength") != 0 ||
+        generator_emit_call(&generator, "%builtin_strLength") != 0 ||
 
         generator_emit_defvar(&generator, "LF", "result") != 0 ||
         generator_emit_pops(&generator, "LF@result") != 0 ||

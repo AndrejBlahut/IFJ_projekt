@@ -5,6 +5,15 @@
  * funkce, nikoliv podle předcházející podmínky if.
  * Kontroluje správné přijetí funkce zakončené celočíselnou hodnotou.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Otestuj sémantickou analýzu v C: Ověřuje sémantickou analýzu podmínky if,
+ * která není posledním příkazem v těle funkce. Testuje odvozování
+ * návratového typu podle posledního výrazu funkce, nikoliv podle
+ * předcházející podmínky if. Kontroluje správné přijetí funkce zakončené
+ * celočíselnou hodnotou. použij třeba semantic_analyze_program.
+ */
 #include "semantic.h"
 #include "ast.h"
 
@@ -111,11 +120,8 @@ int main(void)
     SemanticResult result = semantic_analyze_program(program);
 
     if (result != SEMANTIC_OK) {
-        fprintf(
-            stderr,
-            "If mimo konec vratil kod: %d (ocekavano 0)\n",
-            (int)result
-        );
+        fprintf(stderr, "If mimo konec vratil kod: %d (ocekavano 0)\n",
+                (int)result);
     }
 
     /* Ověří, že program prošel sémantickou analýzou bez chyby. */

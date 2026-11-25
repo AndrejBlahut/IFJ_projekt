@@ -5,6 +5,15 @@
  * Kontroluje, že všechny možné větve vracejí hodnotu
  * odpovídající deklarovanému návratovému typu funkce.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Otestuj sémantickou analýzu v C: Ověřuje sémantickou analýzu návratových
+ * hodnot v podmínce if. Testuje funkci s explicitním návratovým typem Int,
+ * jejíž obě větve if obsahují příkaz return. Kontroluje, že všechny možné
+ * větve vracejí hodnotu odpovídající deklarovanému návratovému typu funkce.
+ * použij třeba semantic_analyze_program.
+ */
 #include "semantic.h"
 #include "ast.h"
 
@@ -114,11 +123,7 @@ int main(void)
     SemanticResult result = semantic_analyze_program(program);
 
     if (result != SEMANTIC_OK) {
-        fprintf(
-            stderr,
-            "If s return vratil %d, ocekavano 0\n",
-            (int)result
-        );
+        fprintf(stderr, "If s return vratil %d, ocekavano 0\n", (int)result);
     }
 
     /* Ověří, že obě větve splňují požadovaný návratový typ Int. */

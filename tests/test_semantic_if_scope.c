@@ -5,6 +5,15 @@
  * Kontroluje, že sémantická analýza správně rozpozná dostupnou
  * proměnnou a přijme program bez sémantické chyby.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Otestuj sémantickou analýzu v C: Ověřuje správnou práci s rozsahem
+ * platnosti proměnných v podmínce if. Testuje deklaraci lokální proměnné
+ * před podmínkou a její použití v podmínkovém výrazu. Kontroluje, že
+ * sémantická analýza správně rozpozná dostupnou proměnnou a přijme program
+ * bez sémantické chyby. použij třeba semantic_analyze_program.
+ */
 #include "semantic.h"
 #include "ast.h"
 
@@ -131,11 +140,7 @@ int main(void)
     SemanticResult result = semantic_analyze_program(program);
 
     if (result != SEMANTIC_OK) {
-        fprintf(
-            stderr,
-            "If scope vratil %d, ocekavano 0\n",
-            (int)result
-        );
+        fprintf(stderr, "If scope vratil %d, ocekavano 0\n", (int)result);
     }
 
     /* Ověří, že analýza proběhla bez sémantické chyby. */

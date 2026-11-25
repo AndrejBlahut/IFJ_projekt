@@ -4,6 +4,15 @@
  * celočíselných hodnot a přiřazení výsledku aritmetického výrazu.
  * Kontroluje správné pořadí návěští, skoků a pomocných proměnných.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje generování řídicích konstrukcí if a
+ * while z AST. Testuje podmínku if vnořenou do cyklu while, porovnávání
+ * celočíselných hodnot a přiřazení výsledku aritmetického výrazu. Kontroluje
+ * správné pořadí návěští, skoků a pomocných proměnných. použij třeba
+ * generator_init, generator_emit_program, generator_destroy.
+ */
 #include "../generator.h"
 #include "generator_test_common.h"
 
@@ -11,28 +20,27 @@
 
 int main(void)
 {
-    static const char expected[] =
-        ".IFJcode26\n"
-        "CREATEFRAME\n"
-        "CALL %main\n"
-        "EXIT int@0\n"
-        "LABEL %main\n"
-        "PUSHFRAME\n"
-        "DEFVAR LF@a\n"
-        "MOVE LF@a int@1\n"
-        "DEFVAR LF@%tmp0\n"
-        "DEFVAR LF@%tmp1\n"
-        "LABEL %label0\n"
-        "LT LF@%tmp0 LF@a int@5\n"
-        "JUMPIFEQ %label1 LF@%tmp0 bool@false\n"
-        "LT LF@%tmp1 LF@a int@3\n"
-        "JUMPIFEQ %label2 LF@%tmp1 bool@false\n"
-        "ADD LF@a LF@a int@1\n"
-        "LABEL %label2\n"
-        "JUMP %label0\n"
-        "LABEL %label1\n"
-        "POPFRAME\n"
-        "RETURN\n";
+    static const char expected[] = ".IFJcode26\n"
+                                   "CREATEFRAME\n"
+                                   "CALL %main\n"
+                                   "EXIT int@0\n"
+                                   "LABEL %main\n"
+                                   "PUSHFRAME\n"
+                                   "DEFVAR LF@a\n"
+                                   "MOVE LF@a int@1\n"
+                                   "DEFVAR LF@%tmp0\n"
+                                   "DEFVAR LF@%tmp1\n"
+                                   "LABEL %label0\n"
+                                   "LT LF@%tmp0 LF@a int@5\n"
+                                   "JUMPIFEQ %label1 LF@%tmp0 bool@false\n"
+                                   "LT LF@%tmp1 LF@a int@3\n"
+                                   "JUMPIFEQ %label2 LF@%tmp1 bool@false\n"
+                                   "ADD LF@a LF@a int@1\n"
+                                   "LABEL %label2\n"
+                                   "JUMP %label0\n"
+                                   "LABEL %label1\n"
+                                   "POPFRAME\n"
+                                   "RETURN\n";
 
     AstNode one = {0};
     AstNode a = {0};
@@ -134,8 +142,7 @@ int main(void)
     program.as.program.count = 1;
 
     /* Vygeneruje program s vnořenými řídicími konstrukcemi. */
-    if (file == NULL ||
-        generator_init(&g, file) != 0 ||
+    if (file == NULL || generator_init(&g, file) != 0 ||
         generator_emit_program(&g, &program) != 0) {
         generator_test_fail("if/while selhalo");
     }

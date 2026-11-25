@@ -1,12 +1,25 @@
-# Prelozene soubory
+# Sestavené soubory a adresáře
 build/
 *.o
 *.out
 *.dSYM/
+ifj26
 
-# Spustitelne testy
-tests/test_*
-!tests/test_*.c
+# Spustitelné soubory modulových testů
+/tests/test_avl_stress
+/tests/test_return_type
+/tests/test_scope_stress
+/tests/test_type_validation
 
-# macOS
+# Vygenerovaný cílový kód IFJcode26
+*.ifjcode26
+
+# Záložní a dočasné soubory
+*.bak
+*.tmp
+*.swp
+
+# Systémové soubory macOS
 .DS_Store
+._*
+__MACOSX/

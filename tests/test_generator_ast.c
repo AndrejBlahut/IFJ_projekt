@@ -5,6 +5,15 @@
  * Kontroluje vnořené výrazy, typové převody,
  * resolver identifikátorů a odmítání neplatných vstupů.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje generování instrukcí IFJcode26 z uzlů
+ * AST. Testuje deklarace, přiřazení, aritmetické výrazy a porovnávání
+ * celočíselných i desetinných hodnot. Kontroluje vnořené výrazy, typové
+ * převody, resolver identifikátorů a odmítání neplatných vstupů. Použij
+ * např. generator_init, generator_emit_header, generator_emit_createframe.
+ */
 #include "../generator.h"
 #include "generator_test_common.h"
 
@@ -27,7 +36,8 @@ static int resolve_test_identifier(void *context, const char *name,
     int written;
 
     if (resolver_context == NULL || name == NULL || type == NULL ||
-        operand == NULL || operand_size == 0 || resolver_context->suffix == NULL) {
+        operand == NULL || operand_size == 0 ||
+        resolver_context->suffix == NULL) {
         return -1;
     }
     if (strcmp(name, "a") == 0) {
@@ -208,8 +218,10 @@ int main(void)
             generator_emit_defvar(&generator, "LF", "ratio") != 0 ||
             generator_emit_defvar(&generator, "LF", "text") != 0 ||
             generator_emit_ast_assignment(&generator, &int_assignment) != 0 ||
-            generator_emit_ast_assignment(&generator, &double_assignment) != 0 ||
-            generator_emit_ast_assignment(&generator, &string_assignment) != 0 ||
+            generator_emit_ast_assignment(&generator, &double_assignment) !=
+                0 ||
+            generator_emit_ast_assignment(&generator, &string_assignment) !=
+                0 ||
             generator_emit_exit(&generator, "int@0") != 0) {
             generator_test_fail("generovani AST prirazeni selhalo");
         }
@@ -314,8 +326,8 @@ int main(void)
             generator_emit_defvar(&generator, "LF", "result") != 0 ||
             generator_emit_defvar(&generator, "LF", "left") != 0 ||
             generator_emit_defvar(&generator, "LF", "right") != 0 ||
-            generator_emit_ast_int_binary_expr(&generator, &add,
-                                               "LF@result") != 0 ||
+            generator_emit_ast_int_binary_expr(&generator, &add, "LF@result") !=
+                0 ||
             generator_emit_ast_int_binary_expr(&generator, &subtract,
                                                "LF@result") != 0 ||
             generator_emit_ast_int_binary_expr(&generator, &multiply,
@@ -348,31 +360,27 @@ int main(void)
         invalid.as.binary.op = AST_OP_ADD;
         invalid.as.binary.left = NULL;
         invalid.as.binary.right = &right;
-        generator_test_expect_failure(
-            generator_emit_ast_int_binary_expr(&generator, &invalid,
-                                               "LF@result"),
-            "NULL levy operand byl prijat");
+        generator_test_expect_failure(generator_emit_ast_int_binary_expr(
+                                          &generator, &invalid, "LF@result"),
+                                      "NULL levy operand byl prijat");
         invalid.as.binary.left = &left;
         invalid.as.binary.op = AST_OP_EQUAL;
-        generator_test_expect_failure(
-            generator_emit_ast_int_binary_expr(&generator, &invalid,
-                                               "LF@result"),
-            "nepodporovany operator byl prijat");
+        generator_test_expect_failure(generator_emit_ast_int_binary_expr(
+                                          &generator, &invalid, "LF@result"),
+                                      "nepodporovany operator byl prijat");
         invalid.as.binary.op = AST_OP_ADD;
         wrong_operand.kind = AST_DOUBLE;
         wrong_operand.as.double_literal = 3.0;
         invalid.as.binary.right = &wrong_operand;
-        generator_test_expect_failure(
-            generator_emit_ast_int_binary_expr(&generator, &invalid,
-                                               "LF@result"),
-            "neciselny operand byl prijat");
+        generator_test_expect_failure(generator_emit_ast_int_binary_expr(
+                                          &generator, &invalid, "LF@result"),
+                                      "neciselny operand byl prijat");
         invalid.as.binary.right = &right;
         invalid.as.binary.left = &left_identifier;
         left_identifier.as.identifier = NULL;
-        generator_test_expect_failure(
-            generator_emit_ast_int_binary_expr(&generator, &invalid,
-                                               "LF@result"),
-            "identifikator bez jmena byl prijat");
+        generator_test_expect_failure(generator_emit_ast_int_binary_expr(
+                                          &generator, &invalid, "LF@result"),
+                                      "identifikator bez jmena byl prijat");
         left_identifier.as.identifier = "left";
         invalid.as.binary.left = &left;
         generator_test_expect_failure(
@@ -444,8 +452,8 @@ int main(void)
         nested_times_b.as.binary.left = &a_plus_two;
         nested_times_b.as.binary.right = &b;
 
-        if (nested_file == NULL || generator_init(&nested_generator,
-                                                  nested_file) != 0 ||
+        if (nested_file == NULL ||
+            generator_init(&nested_generator, nested_file) != 0 ||
             generator_emit_header(&nested_generator) != 0 ||
             generator_emit_createframe(&nested_generator) != 0 ||
             generator_emit_pushframe(&nested_generator) != 0 ||
@@ -460,15 +468,12 @@ int main(void)
                                                   &two_plus_nested) != 0 ||
             generator_prepare_ast_int_binary_expr(&nested_generator,
                                                   &nested_times_b) != 0 ||
-            generator_emit_ast_int_binary_expr(&nested_generator,
-                                               &two_plus_nested,
-                                               "LF@result") != 0 ||
-            generator_emit_ast_int_binary_expr(&nested_generator,
-                                               &a_plus_nested,
-                                               "LF@result") != 0 ||
-            generator_emit_ast_int_binary_expr(&nested_generator,
-                                               &nested_times_b,
-                                               "LF@result") != 0 ||
+            generator_emit_ast_int_binary_expr(
+                &nested_generator, &two_plus_nested, "LF@result") != 0 ||
+            generator_emit_ast_int_binary_expr(
+                &nested_generator, &a_plus_nested, "LF@result") != 0 ||
+            generator_emit_ast_int_binary_expr(
+                &nested_generator, &nested_times_b, "LF@result") != 0 ||
             generator_emit_exit(&nested_generator, "int@0") != 0) {
             generator_test_fail("generovani vnoreneho vyrazu selhalo");
         }
@@ -519,8 +524,8 @@ int main(void)
         root.as.binary.left = &middle;
         root.as.binary.right = &four;
 
-        if (nested_file == NULL || generator_init(&nested_generator,
-                                                  nested_file) != 0 ||
+        if (nested_file == NULL ||
+            generator_init(&nested_generator, nested_file) != 0 ||
             generator_emit_header(&nested_generator) != 0 ||
             generator_emit_createframe(&nested_generator) != 0 ||
             generator_emit_pushframe(&nested_generator) != 0 ||
@@ -532,14 +537,13 @@ int main(void)
                                                "LF@result") != 0) {
             generator_test_fail("viceurovnove vnorenie vyrazu selhalo");
         }
-        generator_test_expect_text(
-            nested_file,
-            ".IFJcode26\nCREATEFRAME\nPUSHFRAME\n"
-            "DEFVAR LF@result\nDEFVAR LF@a\n"
-            "DEFVAR LF@%tmp0\nDEFVAR LF@%tmp1\n"
-            "ADD LF@%tmp0 int@1 int@2\n"
-            "MUL LF@%tmp1 LF@%tmp0 LF@a\n"
-            "ADD LF@result LF@%tmp1 int@4\n");
+        generator_test_expect_text(nested_file,
+                                   ".IFJcode26\nCREATEFRAME\nPUSHFRAME\n"
+                                   "DEFVAR LF@result\nDEFVAR LF@a\n"
+                                   "DEFVAR LF@%tmp0\nDEFVAR LF@%tmp1\n"
+                                   "ADD LF@%tmp0 int@1 int@2\n"
+                                   "MUL LF@%tmp1 LF@%tmp0 LF@a\n"
+                                   "ADD LF@result LF@%tmp1 int@4\n");
         generator_destroy(&nested_generator);
         if (fclose(nested_file) != 0) {
             generator_test_fail("fclose selhal");
@@ -551,8 +555,8 @@ int main(void)
         }
 
         nested_file = tmpfile();
-        if (nested_file == NULL || generator_init(&nested_generator,
-                                                  nested_file) != 0) {
+        if (nested_file == NULL ||
+            generator_init(&nested_generator, nested_file) != 0) {
             generator_test_fail("tmpfile nebo inicializace selhaly");
         }
         if (generator_prepare_ast_int_binary_expr(&nested_generator, &root) !=
@@ -567,8 +571,8 @@ int main(void)
         generator_destroy(&nested_generator);
 
         nested_file = tmpfile();
-        if (nested_file == NULL || generator_init(&nested_generator,
-                                                  nested_file) != 0) {
+        if (nested_file == NULL ||
+            generator_init(&nested_generator, nested_file) != 0) {
             generator_test_fail("tmpfile nebo inicializace selhaly");
         }
         generator_test_expect_failure(
@@ -587,8 +591,8 @@ int main(void)
         invalid_operand.kind = AST_DOUBLE;
         invalid_operand.as.double_literal = 3.0;
         nested_file = tmpfile();
-        if (nested_file == NULL || generator_init(&nested_generator,
-                                                  nested_file) != 0) {
+        if (nested_file == NULL ||
+            generator_init(&nested_generator, nested_file) != 0) {
             generator_test_fail("tmpfile nebo inicializace selhaly");
         }
         generator_test_expect_failure(
@@ -664,16 +668,14 @@ int main(void)
             generator_emit_defvar(&generator, "LF", "result") != 0 ||
             generator_emit_defvar(&generator, "LF", "a") != 0 ||
             generator_emit_defvar(&generator, "LF", "b") != 0 ||
-            generator_prepare_ast_int_binary_expr(&generator,
-                                                  &divide_nested) != 0 ||
+            generator_prepare_ast_int_binary_expr(&generator, &divide_nested) !=
+                0 ||
             generator_emit_ast_int_binary_expr(&generator, &divide_literal,
                                                "LF@result") != 0 ||
-            generator_emit_ast_int_binary_expr(&generator,
-                                               &divide_identifier_left,
-                                               "LF@result") != 0 ||
-            generator_emit_ast_int_binary_expr(&generator,
-                                               &divide_identifier_right,
-                                               "LF@result") != 0 ||
+            generator_emit_ast_int_binary_expr(
+                &generator, &divide_identifier_left, "LF@result") != 0 ||
+            generator_emit_ast_int_binary_expr(
+                &generator, &divide_identifier_right, "LF@result") != 0 ||
             generator_emit_ast_int_binary_expr(&generator, &divide_nested,
                                                "LF@result") != 0) {
             generator_test_fail("generovani celo-ciselneho deleni selhalo");
@@ -799,28 +801,25 @@ int main(void)
         int_operand.kind = AST_INT;
         int_operand.as.int_literal = 2;
         add.as.binary.left = &int_operand;
-        generator_test_expect_failure(
-            generator_emit_ast_double_binary_expr(&generator, &add,
-                                                  "LF@result"),
-            "Int operand Double vyrazu byl prijat");
+        generator_test_expect_failure(generator_emit_ast_double_binary_expr(
+                                          &generator, &add, "LF@result"),
+                                      "Int operand Double vyrazu byl prijat");
         add.as.binary.left = &left;
         identifier_operand.kind = AST_IDENTIFIER;
         identifier_operand.as.identifier = "ratio";
         add.as.binary.right = &identifier_operand;
-        generator_test_expect_failure(
-            generator_emit_ast_double_binary_expr(&generator, &add,
-                                                  "LF@result"),
-            "identifier Double vyrazu byl prijat");
+        generator_test_expect_failure(generator_emit_ast_double_binary_expr(
+                                          &generator, &add, "LF@result"),
+                                      "identifier Double vyrazu byl prijat");
         add.as.binary.right = &right;
         nested_operand.kind = AST_BINARY;
         nested_operand.as.binary.op = AST_OP_ADD;
         nested_operand.as.binary.left = &left;
         nested_operand.as.binary.right = &right;
         add.as.binary.right = &nested_operand;
-        generator_test_expect_failure(
-            generator_emit_ast_double_binary_expr(&generator, &add,
-                                                  "LF@result"),
-            "vnoreny Double vyraz byl prijat");
+        generator_test_expect_failure(generator_emit_ast_double_binary_expr(
+                                          &generator, &add, "LF@result"),
+                                      "vnoreny Double vyraz byl prijat");
         add.as.binary.right = &right;
         add.as.binary.op = AST_OP_EQUAL;
         generator_test_expect_failure(
@@ -830,13 +829,11 @@ int main(void)
         generator_test_expect_failure(
             generator_emit_ast_double_binary_expr(NULL, &add, "LF@result"),
             "NULL generator Double vyrazu byl prijat");
+        generator_test_expect_failure(generator_emit_ast_double_binary_expr(
+                                          &generator, NULL, "LF@result"),
+                                      "NULL Double vyraz byl prijat");
         generator_test_expect_failure(
-            generator_emit_ast_double_binary_expr(&generator, NULL,
-                                                  "LF@result"),
-            "NULL Double vyraz byl prijat");
-        generator_test_expect_failure(
-            generator_emit_ast_double_binary_expr(&generator, &add,
-                                                  "bad.name"),
+            generator_emit_ast_double_binary_expr(&generator, &add, "bad.name"),
             "neplatny cil Double vyrazu byl prijat");
         if (fclose(file) != 0) {
             generator_test_fail("fclose selhal");
@@ -846,25 +843,24 @@ int main(void)
 
     /* Ověří smíšené číselné výrazy a převody Int na Double. */
     {
-        static const char expected[] =
-            ".IFJcode26\nCREATEFRAME\nPUSHFRAME\n"
-            "DEFVAR LF@result\n"
-            "DEFVAR LF@%tmp0\n"
-            "DEFVAR LF@%tmp1\n"
-            "DEFVAR LF@%tmp2\n"
-            "DEFVAR LF@%tmp3\n"
-            "DEFVAR LF@%tmp4\n"
-            "INT2FLOAT LF@%tmp0 int@2\n"
-            "ADD LF@result LF@%tmp0 float@0x1.cp+1\n"
-            "INT2FLOAT LF@%tmp1 int@2\n"
-            "SUB LF@result float@0x1.cp+1 LF@%tmp1\n"
-            "INT2FLOAT LF@%tmp2 int@2\n"
-            "MUL LF@result LF@%tmp2 float@0x1.cp+1\n"
-            "IDIV LF@result int@7 int@2\n"
-            "INT2FLOAT LF@%tmp3 int@2\n"
-            "DIV LF@result float@0x1.cp+2 LF@%tmp3\n"
-            "INT2FLOAT LF@%tmp4 int@7\n"
-            "DIV LF@result LF@%tmp4 float@0x1p+1\n";
+        static const char expected[] = ".IFJcode26\nCREATEFRAME\nPUSHFRAME\n"
+                                       "DEFVAR LF@result\n"
+                                       "DEFVAR LF@%tmp0\n"
+                                       "DEFVAR LF@%tmp1\n"
+                                       "DEFVAR LF@%tmp2\n"
+                                       "DEFVAR LF@%tmp3\n"
+                                       "DEFVAR LF@%tmp4\n"
+                                       "INT2FLOAT LF@%tmp0 int@2\n"
+                                       "ADD LF@result LF@%tmp0 float@0x1.cp+1\n"
+                                       "INT2FLOAT LF@%tmp1 int@2\n"
+                                       "SUB LF@result float@0x1.cp+1 LF@%tmp1\n"
+                                       "INT2FLOAT LF@%tmp2 int@2\n"
+                                       "MUL LF@result LF@%tmp2 float@0x1.cp+1\n"
+                                       "IDIV LF@result int@7 int@2\n"
+                                       "INT2FLOAT LF@%tmp3 int@2\n"
+                                       "DIV LF@result float@0x1.cp+2 LF@%tmp3\n"
+                                       "INT2FLOAT LF@%tmp4 int@7\n"
+                                       "DIV LF@result LF@%tmp4 float@0x1p+1\n";
         AstNode int_two = {0};
         AstNode int_seven = {0};
         AstNode double_two = {0};
@@ -944,7 +940,8 @@ int main(void)
                                             "LF@result") != 0 ||
             generator_emit_ast_numeric_expr(&generator, &expression_reverse_div,
                                             "LF@result") != 0) {
-            generator_test_fail("generovani plochych numerickych vyrazu selhalo");
+            generator_test_fail(
+                "generovani plochych numerickych vyrazu selhalo");
         }
         generator_test_expect_text(file, expected);
         if (fclose(file) != 0) {
@@ -1009,12 +1006,10 @@ int main(void)
             generator_prepare_ast_numeric_expr(&generator, &invalid),
             "nepodporovany operator numerickeho vyrazu byl prijat");
         generator_test_expect_failure(
-            generator_emit_ast_numeric_expr(&generator, &nested,
-                                             "LF@result"),
+            generator_emit_ast_numeric_expr(&generator, &nested, "LF@result"),
             "neplatny numericky AST uzel byl prijat");
         generator_test_expect_failure(
-            generator_emit_ast_numeric_expr(&generator, &invalid,
-                                            "LF@result"),
+            generator_emit_ast_numeric_expr(&generator, &invalid, "LF@result"),
             "neplatny operator numerickeho vyrazu byl prijat");
         generator_test_expect_failure(
             generator_emit_ast_numeric_expr(&generator, &nested, "bad.name"),
@@ -1050,10 +1045,10 @@ int main(void)
             "ADD LF@result LF@%tmp2 float@0x1.4p+1\n";
         TestResolverContext inner_context = {"inner", TYPE_INT, TYPE_INT, 0};
         TestResolverContext outer_context = {"outer", TYPE_INT, TYPE_INT, 0};
-        GeneratorTypeResolver inner_resolver = {
-            resolve_test_identifier, &inner_context};
-        GeneratorTypeResolver outer_resolver = {
-            resolve_test_identifier, &outer_context};
+        GeneratorTypeResolver inner_resolver = {resolve_test_identifier,
+                                                &inner_context};
+        GeneratorTypeResolver outer_resolver = {resolve_test_identifier,
+                                                &outer_context};
         AstNode integer_two = {0};
         AstNode decimal_two_half = {0};
         AstNode identifier_a = {0};
@@ -1107,23 +1102,23 @@ int main(void)
             generator_prepare_ast_numeric_expr_with_resolver(
                 &generator, &add_identifier_double, &outer_resolver) != 0 ||
             generator_emit_ast_numeric_expr_with_resolver(
-                &generator, &add_identifier_int, "LF@result", &inner_resolver) !=
-                0 ||
+                &generator, &add_identifier_int, "LF@result",
+                &inner_resolver) != 0 ||
             generator_emit_ast_numeric_expr_with_resolver(
-                &generator, &add_int_identifier, "LF@result", &inner_resolver) !=
-                0 ||
+                &generator, &add_int_identifier, "LF@result",
+                &inner_resolver) != 0 ||
             generator_emit_ast_numeric_expr_with_resolver(
-                &generator, &divide_identifiers, "LF@result", &inner_resolver) !=
-                0 ||
+                &generator, &divide_identifiers, "LF@result",
+                &inner_resolver) != 0 ||
             generator_emit_ast_numeric_expr_with_resolver(
-                &generator, &add_identifier_double, "LF@result", &inner_resolver) !=
-                0 ||
+                &generator, &add_identifier_double, "LF@result",
+                &inner_resolver) != 0 ||
             generator_emit_ast_numeric_expr_with_resolver(
-                &generator, &add_double_identifier, "LF@result", &inner_resolver) !=
-                0 ||
+                &generator, &add_double_identifier, "LF@result",
+                &inner_resolver) != 0 ||
             generator_emit_ast_numeric_expr_with_resolver(
-                &generator, &add_identifier_double, "LF@result", &outer_resolver) !=
-                0) {
+                &generator, &add_identifier_double, "LF@result",
+                &outer_resolver) != 0) {
             generator_test_fail("generovani resolverovych vyrazu selhalo");
         }
         generator_test_expect_text(file, expected);
@@ -1136,11 +1131,11 @@ int main(void)
     /* Ověří chybové stavy při vyhodnocování identifikátorů. */
     {
         TestResolverContext invalid_type_context = {"invalid", TYPE_STRING,
-                                                     TYPE_INT, 0};
+                                                    TYPE_INT, 0};
         TestResolverContext invalid_operand_context = {"invalid", TYPE_INT,
-                                                         TYPE_INT, 1};
-        GeneratorTypeResolver invalid_type_resolver = {
-            resolve_test_identifier, &invalid_type_context};
+                                                       TYPE_INT, 1};
+        GeneratorTypeResolver invalid_type_resolver = {resolve_test_identifier,
+                                                       &invalid_type_context};
         GeneratorTypeResolver invalid_operand_resolver = {
             resolve_test_identifier, &invalid_operand_context};
         AstNode integer = {0};
@@ -1165,12 +1160,12 @@ int main(void)
             generator_test_fail("tmpfile nebo inicializace selhaly");
         }
         generator_test_expect_failure(
-            generator_prepare_ast_numeric_expr_with_resolver(
-                &generator, &mixed, NULL),
+            generator_prepare_ast_numeric_expr_with_resolver(&generator, &mixed,
+                                                             NULL),
             "vyraz bez resolveru byl prijat");
         generator_test_expect_failure(
-            generator_emit_ast_numeric_expr_with_resolver(
-                &generator, &mixed, "LF@result", NULL),
+            generator_emit_ast_numeric_expr_with_resolver(&generator, &mixed,
+                                                          "LF@result", NULL),
             "emise bez resolveru byla prijata");
         generator_test_expect_failure(
             generator_prepare_ast_numeric_expr_with_resolver(
@@ -1200,34 +1195,33 @@ int main(void)
 
     /* Ověří složitější vnořené výrazy s resolverem a typovými převody. */
     {
-        static const char expected[] =
-            ".IFJcode26\nCREATEFRAME\nPUSHFRAME\n"
-            "DEFVAR LF@result\n"
-            "DEFVAR LF@%tmp0\n"
-            "DEFVAR LF@%tmp1\n"
-            "DEFVAR LF@%tmp2\n"
-            "DEFVAR LF@%tmp3\n"
-            "DEFVAR LF@%tmp4\n"
-            "DEFVAR LF@%tmp5\n"
-            "DEFVAR LF@%tmp6\n"
-            "DEFVAR LF@%tmp7\n"
-            "DEFVAR LF@%tmp8\n"
-            "ADD LF@%tmp0 LF@a_inner int@2\n"
-            "INT2FLOAT LF@%tmp1 LF@%tmp0\n"
-            "MUL LF@result LF@%tmp1 float@0x1.cp+1\n"
-            "MUL LF@%tmp2 int@3 int@4\n"
-            "ADD LF@result LF@a_inner LF@%tmp2\n"
-            "INT2FLOAT LF@%tmp4 LF@a_inner\n"
-            "ADD LF@%tmp3 float@0x1.4p+1 LF@%tmp4\n"
-            "INT2FLOAT LF@%tmp5 LF@b_inner\n"
-            "DIV LF@result LF@%tmp3 LF@%tmp5\n"
-            "ADD LF@%tmp0 LF@a_inner int@2\n"
-            "INT2FLOAT LF@%tmp1 LF@%tmp0\n"
-            "MUL LF@%tmp6 LF@%tmp1 float@0x1.cp+1\n"
-            "MUL LF@%tmp2 int@3 int@4\n"
-            "ADD LF@%tmp7 LF@a_inner LF@%tmp2\n"
-            "INT2FLOAT LF@%tmp8 LF@%tmp7\n"
-            "ADD LF@result LF@%tmp6 LF@%tmp8\n";
+        static const char expected[] = ".IFJcode26\nCREATEFRAME\nPUSHFRAME\n"
+                                       "DEFVAR LF@result\n"
+                                       "DEFVAR LF@%tmp0\n"
+                                       "DEFVAR LF@%tmp1\n"
+                                       "DEFVAR LF@%tmp2\n"
+                                       "DEFVAR LF@%tmp3\n"
+                                       "DEFVAR LF@%tmp4\n"
+                                       "DEFVAR LF@%tmp5\n"
+                                       "DEFVAR LF@%tmp6\n"
+                                       "DEFVAR LF@%tmp7\n"
+                                       "DEFVAR LF@%tmp8\n"
+                                       "ADD LF@%tmp0 LF@a_inner int@2\n"
+                                       "INT2FLOAT LF@%tmp1 LF@%tmp0\n"
+                                       "MUL LF@result LF@%tmp1 float@0x1.cp+1\n"
+                                       "MUL LF@%tmp2 int@3 int@4\n"
+                                       "ADD LF@result LF@a_inner LF@%tmp2\n"
+                                       "INT2FLOAT LF@%tmp4 LF@a_inner\n"
+                                       "ADD LF@%tmp3 float@0x1.4p+1 LF@%tmp4\n"
+                                       "INT2FLOAT LF@%tmp5 LF@b_inner\n"
+                                       "DIV LF@result LF@%tmp3 LF@%tmp5\n"
+                                       "ADD LF@%tmp0 LF@a_inner int@2\n"
+                                       "INT2FLOAT LF@%tmp1 LF@%tmp0\n"
+                                       "MUL LF@%tmp6 LF@%tmp1 float@0x1.cp+1\n"
+                                       "MUL LF@%tmp2 int@3 int@4\n"
+                                       "ADD LF@%tmp7 LF@a_inner LF@%tmp2\n"
+                                       "INT2FLOAT LF@%tmp8 LF@%tmp7\n"
+                                       "ADD LF@result LF@%tmp6 LF@%tmp8\n";
         TestResolverContext context = {"inner", TYPE_INT, TYPE_INT, 0};
         GeneratorTypeResolver resolver = {resolve_test_identifier, &context};
         AstNode int_two = {0};
@@ -1318,7 +1312,8 @@ int main(void)
             generator_emit_ast_numeric_expr_with_resolver(
                 &generator, &multi_root, "LF@result", &resolver) != 0) {
 
-            generator_test_fail("generovani vnorenych resolverovych vyrazu selhalo");
+            generator_test_fail(
+                "generovani vnorenych resolverovych vyrazu selhalo");
         }
         generator_test_expect_text(file, expected);
         if (fclose(file) != 0) {
@@ -1375,15 +1370,14 @@ int main(void)
     }
 
     /* Ověří generování samostatných číselných literálů a identifikátorů. */
-        {
-        static const char expected[] =
-            ".IFJcode26\n"
-            "CREATEFRAME\n"
-            "PUSHFRAME\n"
-            "DEFVAR LF@result\n"
-            "MOVE LF@result int@42\n"
-            "MOVE LF@result float@0x1.4p+1\n"
-            "MOVE LF@result LF@a_single\n";
+    {
+        static const char expected[] = ".IFJcode26\n"
+                                       "CREATEFRAME\n"
+                                       "PUSHFRAME\n"
+                                       "DEFVAR LF@result\n"
+                                       "MOVE LF@result int@42\n"
+                                       "MOVE LF@result float@0x1.4p+1\n"
+                                       "MOVE LF@result LF@a_single\n";
 
         TestResolverContext context = {"single", TYPE_INT, TYPE_INT, 0};
         GeneratorTypeResolver resolver = {resolve_test_identifier, &context};
@@ -1419,7 +1413,8 @@ int main(void)
                 &generator, &decimal, "LF@result", &resolver) != 0 ||
             generator_emit_ast_numeric_expr_with_resolver(
                 &generator, &identifier, "LF@result", &resolver) != 0) {
-            generator_test_fail("generovani samostatnych numerickych vyrazu selhalo");
+            generator_test_fail(
+                "generovani samostatnych numerickych vyrazu selhalo");
         }
 
         generator_test_expect_text(file, expected);
@@ -1432,21 +1427,20 @@ int main(void)
     }
 
     /* Ověří generování relačních operátorů a jejich negací. */
-        {
-        static const char expected[] =
-            ".IFJcode26\n"
-            "CREATEFRAME\n"
-            "PUSHFRAME\n"
-            "DEFVAR LF@result\n"
-            "EQ LF@result int@2 int@3\n"
-            "EQ LF@result int@2 int@3\n"
-            "NOT LF@result LF@result\n"
-            "LT LF@result int@2 int@3\n"
-            "GT LF@result int@2 int@3\n"
-            "NOT LF@result LF@result\n"
-            "GT LF@result int@2 int@3\n"
-            "LT LF@result int@2 int@3\n"
-            "NOT LF@result LF@result\n";
+    {
+        static const char expected[] = ".IFJcode26\n"
+                                       "CREATEFRAME\n"
+                                       "PUSHFRAME\n"
+                                       "DEFVAR LF@result\n"
+                                       "EQ LF@result int@2 int@3\n"
+                                       "EQ LF@result int@2 int@3\n"
+                                       "NOT LF@result LF@result\n"
+                                       "LT LF@result int@2 int@3\n"
+                                       "GT LF@result int@2 int@3\n"
+                                       "NOT LF@result LF@result\n"
+                                       "GT LF@result int@2 int@3\n"
+                                       "LT LF@result int@2 int@3\n"
+                                       "NOT LF@result LF@result\n";
 
         FILE *file = tmpfile();
         Generator generator;
@@ -1456,16 +1450,16 @@ int main(void)
             generator_emit_createframe(&generator) != 0 ||
             generator_emit_pushframe(&generator) != 0 ||
             generator_emit_defvar(&generator, "LF", "result") != 0 ||
-            generator_emit_comparison(&generator, AST_OP_EQUAL,
-                                      "LF@result", "int@2", "int@3") != 0 ||
-            generator_emit_comparison(&generator, AST_OP_NOT_EQUAL,
-                                      "LF@result", "int@2", "int@3") != 0 ||
-            generator_emit_comparison(&generator, AST_OP_LESS,
-                                      "LF@result", "int@2", "int@3") != 0 ||
+            generator_emit_comparison(&generator, AST_OP_EQUAL, "LF@result",
+                                      "int@2", "int@3") != 0 ||
+            generator_emit_comparison(&generator, AST_OP_NOT_EQUAL, "LF@result",
+                                      "int@2", "int@3") != 0 ||
+            generator_emit_comparison(&generator, AST_OP_LESS, "LF@result",
+                                      "int@2", "int@3") != 0 ||
             generator_emit_comparison(&generator, AST_OP_LESS_EQUAL,
                                       "LF@result", "int@2", "int@3") != 0 ||
-            generator_emit_comparison(&generator, AST_OP_GREATER,
-                                      "LF@result", "int@2", "int@3") != 0 ||
+            generator_emit_comparison(&generator, AST_OP_GREATER, "LF@result",
+                                      "int@2", "int@3") != 0 ||
             generator_emit_comparison(&generator, AST_OP_GREATER_EQUAL,
                                       "LF@result", "int@2", "int@3") != 0) {
             generator_test_fail("generovani porovnavacich operatoru selhalo");
@@ -1474,13 +1468,13 @@ int main(void)
         generator_test_expect_text(file, expected);
 
         generator_test_expect_failure(
-            generator_emit_comparison(&generator, AST_OP_ADD,
-                                      "LF@result", "int@2", "int@3"),
+            generator_emit_comparison(&generator, AST_OP_ADD, "LF@result",
+                                      "int@2", "int@3"),
             "neplatny porovnavaci operator byl prijat");
 
         generator_test_expect_failure(
-            generator_emit_comparison(&generator, AST_OP_EQUAL,
-                                      "bad.name", "int@2", "int@3"),
+            generator_emit_comparison(&generator, AST_OP_EQUAL, "bad.name",
+                                      "int@2", "int@3"),
             "neplatny cil porovnani byl prijat");
 
         if (fclose(file) != 0) {
@@ -1492,16 +1486,15 @@ int main(void)
 
     /* Ověří porovnávání celočíselných identifikátorů pomocí resolveru. */
     {
-        static const char expected[] =
-            ".IFJcode26\n"
-            "CREATEFRAME\n"
-            "PUSHFRAME\n"
-            "DEFVAR LF@result\n"
-            "LT LF@result LF@a_cmp int@10\n"
-            "EQ LF@result LF@a_cmp LF@b_cmp\n"
-            "NOT LF@result LF@result\n"
-            "GT LF@result int@10 LF@b_cmp\n"
-            "NOT LF@result LF@result\n";
+        static const char expected[] = ".IFJcode26\n"
+                                       "CREATEFRAME\n"
+                                       "PUSHFRAME\n"
+                                       "DEFVAR LF@result\n"
+                                       "LT LF@result LF@a_cmp int@10\n"
+                                       "EQ LF@result LF@a_cmp LF@b_cmp\n"
+                                       "NOT LF@result LF@result\n"
+                                       "GT LF@result int@10 LF@b_cmp\n"
+                                       "NOT LF@result LF@result\n";
 
         TestResolverContext context = {"cmp", TYPE_INT, TYPE_INT, 0};
         GeneratorTypeResolver resolver = {resolve_test_identifier, &context};
@@ -1561,8 +1554,8 @@ int main(void)
         generator_test_expect_text(file, expected);
 
         generator_test_expect_failure(
-            generator_emit_ast_comparison_with_resolver(
-                &generator, &invalid, "LF@result", &resolver),
+            generator_emit_ast_comparison_with_resolver(&generator, &invalid,
+                                                        "LF@result", &resolver),
             "neplatny AST porovnavaci operator byl prijat");
 
         if (fclose(file) != 0) {
@@ -1574,17 +1567,16 @@ int main(void)
 
     /* Ověří smíšená porovnání Int a Double s automatickým převodem. */
     {
-        static const char expected[] =
-            ".IFJcode26\n"
-            "CREATEFRAME\n"
-            "PUSHFRAME\n"
-            "DEFVAR LF@result\n"
-            "DEFVAR LF@%tmp0\n"
-            "DEFVAR LF@%tmp1\n"
-            "INT2FLOAT LF@%tmp0 LF@a_mixed\n"
-            "LT LF@result LF@%tmp0 float@0x1.4p+1\n"
-            "INT2FLOAT LF@%tmp1 int@3\n"
-            "GT LF@result float@0x1.4p+1 LF@%tmp1\n";
+        static const char expected[] = ".IFJcode26\n"
+                                       "CREATEFRAME\n"
+                                       "PUSHFRAME\n"
+                                       "DEFVAR LF@result\n"
+                                       "DEFVAR LF@%tmp0\n"
+                                       "DEFVAR LF@%tmp1\n"
+                                       "INT2FLOAT LF@%tmp0 LF@a_mixed\n"
+                                       "LT LF@result LF@%tmp0 float@0x1.4p+1\n"
+                                       "INT2FLOAT LF@%tmp1 int@3\n"
+                                       "GT LF@result float@0x1.4p+1 LF@%tmp1\n";
 
         TestResolverContext context = {"mixed", TYPE_INT, TYPE_INT, 0};
         GeneratorTypeResolver resolver = {resolve_test_identifier, &context};
@@ -1620,10 +1612,10 @@ int main(void)
             generator_emit_createframe(&generator) != 0 ||
             generator_emit_pushframe(&generator) != 0 ||
             generator_emit_defvar(&generator, "LF", "result") != 0 ||
-            generator_prepare_ast_comparison_with_resolver(
-                &generator, &less, &resolver) != 0 ||
-            generator_prepare_ast_comparison_with_resolver(
-                &generator, &greater, &resolver) != 0 ||
+            generator_prepare_ast_comparison_with_resolver(&generator, &less,
+                                                           &resolver) != 0 ||
+            generator_prepare_ast_comparison_with_resolver(&generator, &greater,
+                                                           &resolver) != 0 ||
             generator_emit_ast_comparison_with_resolver(
                 &generator, &less, "LF@result", &resolver) != 0 ||
             generator_emit_ast_comparison_with_resolver(
@@ -1666,8 +1658,8 @@ int main(void)
         }
 
         generator_test_expect_failure(
-            generator_emit_ast_comparison_with_resolver(
-                &generator, &comparison, "LF@result", &resolver),
+            generator_emit_ast_comparison_with_resolver(&generator, &comparison,
+                                                        "LF@result", &resolver),
             "smisene porovnani bez pripravy bylo prijato");
 
         if (fclose(file) != 0) {
@@ -1679,16 +1671,15 @@ int main(void)
 
     /* Ověří porovnávání řetězcových identifikátorů. */
     {
-        static const char expected[] =
-            ".IFJcode26\n"
-            "CREATEFRAME\n"
-            "PUSHFRAME\n"
-            "DEFVAR LF@result\n"
-            "LT LF@result LF@a_str LF@b_str\n"
-            "EQ LF@result LF@a_str LF@b_str\n"
-            "NOT LF@result LF@result\n"
-            "GT LF@result LF@a_str LF@b_str\n"
-            "NOT LF@result LF@result\n";
+        static const char expected[] = ".IFJcode26\n"
+                                       "CREATEFRAME\n"
+                                       "PUSHFRAME\n"
+                                       "DEFVAR LF@result\n"
+                                       "LT LF@result LF@a_str LF@b_str\n"
+                                       "EQ LF@result LF@a_str LF@b_str\n"
+                                       "NOT LF@result LF@result\n"
+                                       "GT LF@result LF@a_str LF@b_str\n"
+                                       "NOT LF@result LF@result\n";
 
         TestResolverContext context = {"str", TYPE_STRING, TYPE_STRING, 0};
         GeneratorTypeResolver resolver = {resolve_test_identifier, &context};
@@ -1811,10 +1802,10 @@ int main(void)
             generator_emit_createframe(&generator) != 0 ||
             generator_emit_pushframe(&generator) != 0 ||
             generator_emit_defvar(&generator, "LF", "result") != 0 ||
-            generator_prepare_ast_comparison_with_resolver(
-                &generator, &less, &resolver) != 0 ||
-            generator_prepare_ast_comparison_with_resolver(
-                &generator, &equal, &resolver) != 0 ||
+            generator_prepare_ast_comparison_with_resolver(&generator, &less,
+                                                           &resolver) != 0 ||
+            generator_prepare_ast_comparison_with_resolver(&generator, &equal,
+                                                           &resolver) != 0 ||
             generator_prepare_ast_comparison_with_resolver(
                 &generator, &not_equal, &resolver) != 0 ||
             generator_emit_ast_comparison_with_resolver(
@@ -1837,19 +1828,16 @@ int main(void)
 
     /* Ověří porovnání obsahující vnořený celočíselný výraz. */
     {
-        static const char expected[] =
-            ".IFJcode26\n"
-            "CREATEFRAME\n"
-            "PUSHFRAME\n"
-            "DEFVAR LF@result\n"
-            "DEFVAR LF@%tmp0\n"
-            "ADD LF@%tmp0 LF@a_nested int@2\n"
-            "LT LF@result LF@%tmp0 int@10\n";
+        static const char expected[] = ".IFJcode26\n"
+                                       "CREATEFRAME\n"
+                                       "PUSHFRAME\n"
+                                       "DEFVAR LF@result\n"
+                                       "DEFVAR LF@%tmp0\n"
+                                       "ADD LF@%tmp0 LF@a_nested int@2\n"
+                                       "LT LF@result LF@%tmp0 int@10\n";
 
         TestResolverContext context = {"nested", TYPE_INT, TYPE_INT, 0};
-        GeneratorTypeResolver resolver = {
-            resolve_test_identifier, &context
-        };
+        GeneratorTypeResolver resolver = {resolve_test_identifier, &context};
 
         AstNode a = {0};
         AstNode two = {0};
@@ -1905,24 +1893,19 @@ int main(void)
     }
 
     /* Ověří vnořené smíšené porovnání s převodem Int na Double. */
-        {
-        static const char expected[] =
-            ".IFJcode26\n"
-            "CREATEFRAME\n"
-            "PUSHFRAME\n"
-            "DEFVAR LF@result\n"
-            "DEFVAR LF@%tmp0\n"
-            "DEFVAR LF@%tmp1\n"
-            "ADD LF@%tmp0 LF@a_mixed_nested int@2\n"
-            "INT2FLOAT LF@%tmp1 LF@%tmp0\n"
-            "LT LF@result LF@%tmp1 float@0x1.5p+3\n";
+    {
+        static const char expected[] = ".IFJcode26\n"
+                                       "CREATEFRAME\n"
+                                       "PUSHFRAME\n"
+                                       "DEFVAR LF@result\n"
+                                       "DEFVAR LF@%tmp0\n"
+                                       "DEFVAR LF@%tmp1\n"
+                                       "ADD LF@%tmp0 LF@a_mixed_nested int@2\n"
+                                       "INT2FLOAT LF@%tmp1 LF@%tmp0\n"
+                                       "LT LF@result LF@%tmp1 float@0x1.5p+3\n";
 
-        TestResolverContext context = {
-            "mixed_nested", TYPE_INT, TYPE_INT, 0
-        };
-        GeneratorTypeResolver resolver = {
-            resolve_test_identifier, &context
-        };
+        TestResolverContext context = {"mixed_nested", TYPE_INT, TYPE_INT, 0};
+        GeneratorTypeResolver resolver = {resolve_test_identifier, &context};
 
         AstNode a = {0};
         AstNode two = {0};

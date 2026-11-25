@@ -1,63 +1,92 @@
-# Hlavní Makefile překladače IFJ26.
-# Zajišťuje sestavení překladače, spuštění modulových
-# a integračních testů a kontrolu pomocí sanitizérů.
-
-# Nastavení překladače a parametrů kompilace.
+# Překladač a nastavení kompilace
 CC = gcc
 CFLAGS = -std=c11 -Wall -Wextra -Werror -pedantic -I.
 LDFLAGS =
 
-# Zdrojové soubory jednotlivých částí překladače.
+# Zdrojové soubory překladače
 SOURCES = main.c scanner.c token.c parser.c ast.c \
           semantic.c symtable.c generator.c generator_program.c
 
-# Hlavičkové soubory používané při sestavení.
 HEADERS = scanner.h token.h parser.h ast.h \
           semantic.h symtable.h generator.h
 
-# Název výsledného spustitelného překladače.
 TARGET = ifj26
 
-# Automaticky vyhledá všechny modulové testy v adresáři tests.
-TEST_SOURCES = $(wildcard tests/test_*.c)
-TEST_NAMES = $(basename $(notdir $(TEST_SOURCES)))
-TEST_BINS = $(addprefix build/tests/,$(TEST_NAMES))
-
-# Společné soubory používané při testování generátoru.
+# Společné soubory pro testy generátoru
 GENERATOR_TEST_COMMON = tests/generator_test_common.c \
                         tests/generator_test_common.h
 
-# Zdrojové soubory potřebné pro testování generátoru.
 GENERATOR_SOURCES = generator.c generator_program.c
 
-# Označení cílů, které nepředstavují skutečné soubory.
+# Testy scanneru se sestavují společně přes test_runner.c
+SCANNER_TEST_SOURCES = scanner.c token.c \
+                       tests/test_runner.c \
+                       tests/test_identifiers.c \
+                       tests/test_numbers.c \
+                       tests/test_strings.c \
+                       tests/test_indentation.c
+
+SCANNER_TEST_HEADERS = scanner.h token.h tests/test_utils.h
+
+SCANNER_TEST_BIN = build/tests/test_scanner
+
+# Samostatný integrační test scanneru a parseru
+SCANNER_INTEGRATION_SOURCES = scanner.c token.c parser.c ast.c \
+                              semantic.c symtable.c \
+                              generator.c generator_program.c \
+                              tests/test_integration.c
+
+SCANNER_INTEGRATION_BIN = build/tests/test_integration
+
+# Ostatní modulové testy
+EXCLUDED_TESTS = tests/test_runner.c \
+                 tests/test_identifiers.c \
+                 tests/test_numbers.c \
+                 tests/test_strings.c \
+                 tests/test_indentation.c \
+                 tests/test_integration.c
+
+TEST_SOURCES = $(filter-out $(EXCLUDED_TESTS),$(wildcard tests/test_*.c))
+TEST_NAMES = $(basename $(notdir $(TEST_SOURCES)))
+TEST_BINS = $(addprefix build/tests/,$(TEST_NAMES))
+
+# Všechny spustitelné modulové testy
+ALL_TEST_BINS = $(TEST_BINS) \
+                $(SCANNER_TEST_BIN) \
+                $(SCANNER_INTEGRATION_BIN)
+
 .PHONY: all test test-modules clean clean-tests asan
 
-# Výchozí cíl sestaví celý překladač.
+# Sestavení překladače
 all: $(TARGET)
 
-# Přeloží zdrojové soubory do spustitelného programu ifj26.
 $(TARGET): $(SOURCES) $(HEADERS)
 	$(CC) $(CFLAGS) $(SOURCES) -o $(TARGET) $(LDFLAGS)
 
-# Vytvoří adresář pro spustitelné modulové testy.
+# Vytvoření adresáře pro testy
 build/tests:
 	mkdir -p build/tests
 
-# Sestaví jednotlivé testy generátoru.
-# Připojuje také společné pomocné funkce pro jejich ověřování.
+# Sestavení testů generátoru
 build/tests/test_generator_%: tests/test_generator_%.c $(GENERATOR_SOURCES) generator.h $(GENERATOR_TEST_COMMON) | build/tests
 	$(CC) $(CFLAGS) $(GENERATOR_SOURCES) tests/generator_test_common.c $< -o $@ $(LDFLAGS)
 
-# Sestaví ostatní modulové testy s potřebnými zdrojovými soubory.
+# Sestavení ostatních modulových testů
 build/tests/%: tests/%.c symtable.c semantic.c ast.c symtable.h semantic.h ast.h | build/tests
 	$(CC) $(CFLAGS) symtable.c semantic.c ast.c $< -o $@ $(LDFLAGS)
 
-# Spustí všechny modulové testy a spočítá úspěšné výsledky.
-# Při neúspěchu alespoň jednoho testu vrátí chybový kód.
-test-modules: $(TEST_BINS)
+# Sestavení společného runneru scanneru
+$(SCANNER_TEST_BIN): $(SCANNER_TEST_SOURCES) $(SCANNER_TEST_HEADERS) | build/tests
+	$(CC) $(CFLAGS) $(SCANNER_TEST_SOURCES) -o $@ $(LDFLAGS)
+
+# Sestavení integračního testu scanneru a parseru
+$(SCANNER_INTEGRATION_BIN): $(SCANNER_INTEGRATION_SOURCES) $(HEADERS) | build/tests
+	$(CC) $(CFLAGS) $(SCANNER_INTEGRATION_SOURCES) -o $@ $(LDFLAGS)
+
+# Spuštění všech modulových testů
+test-modules: $(ALL_TEST_BINS)
 	@passed=0; total=0; \
-	for test in $(TEST_BINS); do \
+	for test in $(ALL_TEST_BINS); do \
 		total=$$((total + 1)); \
 		echo "Spoustim $$test"; \
 		if ./$$test; then \
@@ -77,9 +106,7 @@ test-modules: $(TEST_BINS)
 	echo "=================================="; \
 	[ $$passed -eq $$total ]
 
-# Spustí modulové a integrační testy celého překladače.
-# Výstupy ukládá do dočasného adresáře a následně je vypíše.
-# Na konci zobrazí společný počet úspěšných a všech testů.
+# Spuštění modulových a integračních testů
 test: $(TARGET)
 	@tmp=$$(mktemp -d) || exit 1; \
 	trap 'rm -rf "$$tmp"' EXIT; \
@@ -123,18 +150,16 @@ test: $(TARGET)
 	fi; \
 	echo "VSECHNY TESTY PROSLY!"
 
-# Odstraní spustitelný překladač a sestavené modulové testy.
+# Odstranění překladače a sestavených testů
 clean:
 	rm -f $(TARGET)
 	rm -rf build/tests
 
-# Odstraní pouze sestavené modulové testy.
+# Odstranění pouze sestavených testů
 clean-tests:
 	rm -rf build/tests
 
-# Sestaví a spustí modulové testy se sanitizéry.
-# AddressSanitizer kontroluje chyby při práci s pamětí.
-# UndefinedBehaviorSanitizer pomáhá odhalovat nedefinované chování.
+# Spuštění modulových testů s kontrolou paměti
 asan:
 	$(MAKE) --no-print-directory clean-tests
 	$(MAKE) --no-print-directory test-modules \

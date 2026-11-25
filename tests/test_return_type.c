@@ -4,11 +4,21 @@
  * Kontroluje přiřazování do měnných a neměnných proměnných,
  * odmítnutí duplicitních deklarací a uvolnění rozsahů platnosti.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * napiš mi test v C na tohle: Ověřuje správnou práci s
+ * vnořenými rozsahy platnosti proměnných. Testuje zastínění proměnné ve
+ * vnitřním rozsahu a její vyhledávání. Kontroluje přiřazování do měnných a
+ * neměnných proměnných, odmítnutí duplicitních deklarací a uvolnění rozsahů
+ * platnosti. použij třeba scope_create, scope_insert, scope_search.
+ */
 #include "semantic.h"
 #include <assert.h>
 #include <stdio.h>
 
-int main(void) {
+int main(void)
+{
     /* Vytvoří tři vnořené rozsahy platnosti. */
     Scope *global = scope_create(NULL);
     assert(global != NULL);
@@ -21,53 +31,38 @@ int main(void) {
 
     /* Připraví měnnou globální proměnnou typu Int. */
     Symbol global_var = {
-        .kind = SYMBOL_VARIABLE,
-        .type = TYPE_INT,
-        .is_mutable = true
-    };
+        .kind = SYMBOL_VARIABLE, .type = TYPE_INT, .is_mutable = true};
 
     /* Připraví neměnnou vnitřní proměnnou typu String. */
     Symbol inner_var = {
-        .kind = SYMBOL_VARIABLE,
-        .type = TYPE_STRING,
-        .is_mutable = false
-    };
+        .kind = SYMBOL_VARIABLE, .type = TYPE_STRING, .is_mutable = false};
 
     /* Vloží proměnnou x do globálního rozsahu. */
-    assert(scope_insert(global, "x", &global_var)
-           == SYMTABLE_OK);
+    assert(scope_insert(global, "x", &global_var) == SYMTABLE_OK);
 
     /* Zastíní globální proměnnou x ve vnitřním rozsahu. */
-    assert(scope_insert(inner, "x", &inner_var)
-           == SYMTABLE_OK);
+    assert(scope_insert(inner, "x", &inner_var) == SYMTABLE_OK);
 
     /*
      * Ověří správné vyhledávání proměnné x.
      * Globální rozsah obsahuje typ Int, zatímco vnitřní
      * a nejhlubší rozsah používají zastíněnou proměnnou typu String.
      */
-    assert(scope_search(global, "x")->symbol.type
-           == TYPE_INT);
+    assert(scope_search(global, "x")->symbol.type == TYPE_INT);
 
-    assert(scope_search(inner, "x")->symbol.type
-           == TYPE_STRING);
+    assert(scope_search(inner, "x")->symbol.type == TYPE_STRING);
 
-    assert(scope_search(deep, "x")->symbol.type
-           == TYPE_STRING);
+    assert(scope_search(deep, "x")->symbol.type == TYPE_STRING);
 
     /* Ověří odmítnutí přiřazení do neměnné proměnné x. */
-    assert(semantic_check_assignment(
-        deep, "x", TYPE_STRING
-    ) == SEMANTIC_IMMUTABLE);
+    assert(semantic_check_assignment(deep, "x", TYPE_STRING) ==
+           SEMANTIC_IMMUTABLE);
 
     /* Ověří povolené přiřazení do měnné globální proměnné x. */
-    assert(semantic_check_assignment(
-        global, "x", TYPE_INT
-    ) == SEMANTIC_OK);
+    assert(semantic_check_assignment(global, "x", TYPE_INT) == SEMANTIC_OK);
 
     /* Ověří odmítnutí duplicitní deklarace ve stejném rozsahu. */
-    assert(scope_insert(inner, "x", &inner_var)
-           == SYMTABLE_DUPLICATE);
+    assert(scope_insert(inner, "x", &inner_var) == SYMTABLE_DUPLICATE);
 
     /* Uvolní rozsahy platnosti postupně od nejhlubšího. */
     scope_free(deep);

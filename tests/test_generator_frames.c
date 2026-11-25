@@ -4,6 +4,15 @@
  * práci se zásobníkem, skoky a jedinečnost pomocných návěští.
  * Kontroluje také odmítání neplatných operandů a názvů.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje generování rámců, volání funkcí a
+ * řídicích instrukcí. Testuje rekurzivní faktoriál, podmínky if/else, cykly
+ * while, práci se zásobníkem, skoky a jedinečnost pomocných návěští.
+ * Kontroluje také odmítání neplatných operandů a názvů. použij třeba
+ * generator_emit_header, generator_emit_defvar, generator_emit_createframe.
+ */
 #include "../generator.h"
 #include "generator_test_common.h"
 
@@ -27,14 +36,16 @@ static void emit_factorial(Generator *generator)
         generator_emit_defvar(generator, "LF", "result") != 0 ||
         generator_emit_defvar(generator, "LF", "next_n") != 0 ||
         generator_emit_defvar(generator, "LF", "recursive_result") != 0 ||
-        generator_emit_jumpifeq(generator, "factorial_base", "LF@n", "int@0") != 0 ||
+        generator_emit_jumpifeq(generator, "factorial_base", "LF@n", "int@0") !=
+            0 ||
         generator_emit_sub(generator, "LF@next_n", "LF@n", "int@1") != 0 ||
         generator_emit_createframe(generator) != 0 ||
         generator_emit_defvar(generator, "TF", "n") != 0 ||
         generator_emit_move(generator, "TF@n", "LF@next_n") != 0 ||
         generator_emit_call(generator, "factorial") != 0 ||
         generator_emit_pops(generator, "LF@recursive_result") != 0 ||
-        generator_emit_mul(generator, "LF@result", "LF@n", "LF@recursive_result") != 0 ||
+        generator_emit_mul(generator, "LF@result", "LF@n",
+                           "LF@recursive_result") != 0 ||
         generator_emit_jump(generator, "factorial_end") != 0 ||
         generator_emit_label(generator, "factorial_base") != 0 ||
         generator_emit_move(generator, "LF@result", "int@1") != 0 ||
@@ -59,7 +70,8 @@ static void emit_while_program(Generator *generator)
         generator_emit_while_begin(generator, start_label, sizeof(start_label),
                                    end_label, sizeof(end_label)) != 0 ||
         generator_emit_lt(generator, "GF@condition", "GF@i", "int@3") != 0 ||
-        generator_emit_while_condition(generator, "GF@condition", end_label) != 0 ||
+        generator_emit_while_condition(generator, "GF@condition", end_label) !=
+            0 ||
         generator_emit_write(generator, "GF@i") != 0 ||
         generator_emit_add(generator, "GF@i", "GF@i", "int@1") != 0 ||
         generator_emit_while_end(generator, start_label, end_label) != 0 ||
@@ -127,23 +139,21 @@ int main(void)
         generator_emit_defvar(&generator, "LF", "value") != 0 ||
         generator_emit_add(&generator, "LF@value", "int@1", "int@2") != 0 ||
         generator_emit_popframe(&generator) != 0 ||
-        generator_make_temporary(&generator, temporary, sizeof(temporary)) != 0 ||
+        generator_make_temporary(&generator, temporary, sizeof(temporary)) !=
+            0 ||
         generator_make_label(&generator, label, sizeof(label)) != 0) {
         generator_test_fail("frame nebo ridici instrukce selhaly");
     }
 
-    generator_test_expect_text(
-        file,
-        "CREATEFRAME\nPUSHFRAME\nDEFVAR LF@value\n"
-        "ADD LF@value int@1 int@2\nPOPFRAME\n"
-    );
+    generator_test_expect_text(file, "CREATEFRAME\nPUSHFRAME\nDEFVAR LF@value\n"
+                                     "ADD LF@value int@1 int@2\nPOPFRAME\n");
 
-    if (strcmp(temporary, "%tmp0") != 0 ||
-        strcmp(label, "%label0") != 0) {
+    if (strcmp(temporary, "%tmp0") != 0 || strcmp(label, "%label0") != 0) {
         generator_test_fail("generovani pomocnych jmen selhalo");
     }
 
-    if (fclose(file) != 0) generator_test_fail("fclose selhal");
+    if (fclose(file) != 0)
+        generator_test_fail("fclose selhal");
 
     /* Ověří přesnou podobu programu pro rekurzivní výpočet faktoriálu. */
     file = tmpfile();
@@ -155,7 +165,8 @@ int main(void)
     emit_factorial(&generator);
     generator_test_expect_text(file, factorial_expected);
 
-    if (fclose(file) != 0) generator_test_fail("fclose selhal");
+    if (fclose(file) != 0)
+        generator_test_fail("fclose selhal");
 
     /* Ověří generování větví if/else a příslušných návěští. */
     file = tmpfile();
@@ -172,7 +183,8 @@ int main(void)
 
     generator_test_expect_text(file, if_expected);
 
-    if (fclose(file) != 0) generator_test_fail("fclose selhal");
+    if (fclose(file) != 0)
+        generator_test_fail("fclose selhal");
 
     /* Ověří generování začátku, podmínky a konce cyklu while. */
     file = tmpfile();
@@ -187,7 +199,8 @@ int main(void)
 
     generator_test_expect_text(file, while_expected);
 
-    if (fclose(file) != 0) generator_test_fail("fclose selhal");
+    if (fclose(file) != 0)
+        generator_test_fail("fclose selhal");
 
     /* Ověří celý program s cyklem while a jeho skoky. */
     file = tmpfile();
@@ -199,7 +212,8 @@ int main(void)
     emit_while_program(&generator);
     generator_test_expect_text(file, while_program_expected);
 
-    if (fclose(file) != 0) generator_test_fail("fclose selhal");
+    if (fclose(file) != 0)
+        generator_test_fail("fclose selhal");
 
     /* Ověří předání argumentu, návratovou hodnotu a zásobníkové instrukce. */
     file = tmpfile();
@@ -226,7 +240,8 @@ int main(void)
 
     generator_test_expect_text(file, stack_program_expected);
 
-    if (fclose(file) != 0) generator_test_fail("fclose selhal");
+    if (fclose(file) != 0)
+        generator_test_fail("fclose selhal");
 
     /* Ověří volání funkce a instrukce pro práci s rámci. */
     file = tmpfile();
@@ -245,15 +260,14 @@ int main(void)
     /* Ověří odmítnutí neplatných cílů volání funkce. */
     generator_test_expect_failure(
         generator_emit_call(&generator, "GF@function"),
-        "dynamicky cil CALL byl prijat"
-    );
+        "dynamicky cil CALL byl prijat");
 
     generator_test_expect_failure(
         generator_emit_call(&generator, "invalid.label"),
-        "neplatne navesti CALL bylo prijato"
-    );
+        "neplatne navesti CALL bylo prijato");
 
-    if (fclose(file) != 0) generator_test_fail("fclose selhal");
+    if (fclose(file) != 0)
+        generator_test_fail("fclose selhal");
 
     /* Ověří návěští a podmíněné i nepodmíněné skoky. */
     file = tmpfile();
@@ -261,10 +275,10 @@ int main(void)
     if (file == NULL || generator_init(&generator, file) != 0 ||
         generator_emit_label(&generator, "branch_start") != 0 ||
         generator_emit_jump(&generator, "branch_end") != 0 ||
-        generator_emit_jumpifeq(&generator, "branch_equal",
-                                "int@1", "int@1") != 0 ||
-        generator_emit_jumpifneq(&generator, "branch_start",
-                                 "bool@true", "bool@false") != 0 ||
+        generator_emit_jumpifeq(&generator, "branch_equal", "int@1", "int@1") !=
+            0 ||
+        generator_emit_jumpifneq(&generator, "branch_start", "bool@true",
+                                 "bool@false") != 0 ||
         generator_emit_label(&generator, "branch_equal") != 0 ||
         generator_emit_label(&generator, "branch_end") != 0) {
         generator_test_fail("generovani skokovych instrukci selhalo");
@@ -273,29 +287,23 @@ int main(void)
     generator_test_expect_text(file, jump_expected);
 
     /* Ověří odmítnutí neplatných návěští a operandů skoků. */
-    generator_test_expect_failure(
-        generator_emit_label(&generator, "1invalid"),
-        "neplatne LABEL bylo prijato"
-    );
+    generator_test_expect_failure(generator_emit_label(&generator, "1invalid"),
+                                  "neplatne LABEL bylo prijato");
+
+    generator_test_expect_failure(generator_emit_jump(&generator, "GF@target"),
+                                  "dynamicky cil JUMP byl prijat");
 
     generator_test_expect_failure(
-        generator_emit_jump(&generator, "GF@target"),
-        "dynamicky cil JUMP byl prijat"
-    );
+        generator_emit_jumpifeq(&generator, "branch_start", "unknown@value",
+                                "int@1"),
+        "neplatny symbol JUMPIFEQ byl prijat");
 
     generator_test_expect_failure(
-        generator_emit_jumpifeq(&generator, "branch_start",
-                                "unknown@value", "int@1"),
-        "neplatny symbol JUMPIFEQ byl prijat"
-    );
+        generator_emit_jumpifneq(&generator, "bad.label", "int@1", "int@2"),
+        "neplatne navesti JUMPIFNEQ bylo prijato");
 
-    generator_test_expect_failure(
-        generator_emit_jumpifneq(&generator, "bad.label",
-                                 "int@1", "int@2"),
-        "neplatne navesti JUMPIFNEQ bylo prijato"
-    );
-
-    if (fclose(file) != 0) generator_test_fail("fclose selhal");
+    if (fclose(file) != 0)
+        generator_test_fail("fclose selhal");
 
     /* Ověří odmítnutí neplatných podmínek v if a while. */
     file = tmpfile();
@@ -305,24 +313,21 @@ int main(void)
     }
 
     generator_test_expect_failure(
-        generator_emit_if_begin(&generator, "unknown@value",
-                                temporary, sizeof(temporary),
-                                label, sizeof(label)),
-        "neplatna podminka if byla prijata"
-    );
+        generator_emit_if_begin(&generator, "unknown@value", temporary,
+                                sizeof(temporary), label, sizeof(label)),
+        "neplatna podminka if byla prijata");
 
-    if (generator_emit_while_begin(&generator, temporary,
-                                   sizeof(temporary), label,
-                                   sizeof(label)) != 0) {
+    if (generator_emit_while_begin(&generator, temporary, sizeof(temporary),
+                                   label, sizeof(label)) != 0) {
         generator_test_fail("platny zacatek while byl odmitnut");
     }
 
     generator_test_expect_failure(
         generator_emit_while_condition(&generator, "unknown@value", label),
-        "neplatna podminka while byla prijata"
-    );
+        "neplatna podminka while byla prijata");
 
-    if (fclose(file) != 0) generator_test_fail("fclose selhal");
+    if (fclose(file) != 0)
+        generator_test_fail("fclose selhal");
 
     /* Ověří jedinečnost návěští napříč konstrukcemi if a while. */
     file = tmpfile();
@@ -346,8 +351,8 @@ int main(void)
             generator_emit_while_begin(&generator, second_start,
                                        sizeof(second_start), second_end,
                                        sizeof(second_end)) != 0 ||
-            generator_emit_while_end(&generator, second_start,
-                                     second_end) != 0 ||
+            generator_emit_while_end(&generator, second_start, second_end) !=
+                0 ||
             generator_emit_if_begin(&generator, "bool@false", third_else,
                                     sizeof(third_else), third_end,
                                     sizeof(third_end)) != 0 ||
@@ -370,7 +375,8 @@ int main(void)
         }
     }
 
-    if (fclose(file) != 0) generator_test_fail("fclose selhal");
+    if (fclose(file) != 0)
+        generator_test_fail("fclose selhal");
 
     puts("test_generator_frames: OK");
     return 0;

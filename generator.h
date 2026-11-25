@@ -1,3 +1,7 @@
+/*
+ * IFJ26 – generátor cílového kódu IFJcode26
+ * Autor: Filip Jeřábek (xjerabf00)
+ */
 #ifndef GENERATOR_H
 #define GENERATOR_H
 
@@ -6,19 +10,28 @@
 
 #include "ast.h"
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav mi rozhraní generátoru, potřebuju přes callback získat typ a operand
+ * identifikátoru
+ */
+
 /* Funkce pro získání typu a operandu identifikátoru. */
-typedef int (*GeneratorResolveIdentifier)(
-    void *context,
-    const char *name,
-    DataType *type,
-    char *operand,
-    size_t operand_size);
+typedef int (*GeneratorResolveIdentifier)(void *context, const char *name,
+                                          DataType *type, char *operand,
+                                          size_t operand_size);
 
 /* Uchovává funkci pro vyhledávání identifikátorů a její kontext. */
 typedef struct {
     GeneratorResolveIdentifier resolve;
     void *context;
 } GeneratorTypeResolver;
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * doplň mi do struktury Generator pole pomocných proměnných AST, jejich počet
+ * a kapacitu
+ */
 
 /* Uchovává stav generátoru, výstup a pomocné údaje. */
 typedef struct {
@@ -52,7 +65,7 @@ int generator_emit_defvar(Generator *generator, const char *frame,
 
 /* Vygeneruje deklaraci lokální proměnné s podporovaným literálem z AST. */
 int generator_emit_ast_var_decl(Generator *generator,
-                               const AstNode *declaration);
+                                const AstNode *declaration);
 
 /* Vygeneruje deklaraci celočíselné proměnné z AST. */
 int generator_emit_ast_int_var_decl(Generator *generator,
@@ -95,15 +108,12 @@ int generator_emit_ast_numeric_expr(Generator *generator,
  * Resolver poskytuje typy a operandy použitých proměnných.
  */
 int generator_prepare_ast_numeric_expr_with_resolver(
-    Generator *generator,
-    const AstNode *expression,
+    Generator *generator, const AstNode *expression,
     const GeneratorTypeResolver *resolver);
 
 /* Vygeneruje číselný výraz s využitím resolveru identifikátorů. */
 int generator_emit_ast_numeric_expr_with_resolver(
-    Generator *generator,
-    const AstNode *expression,
-    const char *destination,
+    Generator *generator, const AstNode *expression, const char *destination,
     const GeneratorTypeResolver *resolver);
 
 /*
@@ -134,8 +144,7 @@ int generator_emit_concat(Generator *generator, const char *destination,
 
 /* Zapíše instrukci GETCHAR pro získání znaku z řetězce. */
 int generator_emit_getchar(Generator *generator, const char *destination,
-                           const char *string_symbol,
-                           const char *index_symbol);
+                           const char *string_symbol, const char *index_symbol);
 
 /* Zapíše instrukci FLOAT2INT pro převod desetinného čísla na celé. */
 int generator_emit_float2int(Generator *generator, const char *destination,
@@ -262,8 +271,8 @@ int generator_prepare_ast_comparison_with_resolver(
 
 /* Vygeneruje porovnání číselných operandů z AST. */
 int generator_emit_ast_comparison_with_resolver(
-    Generator *generator, const AstNode *expression,
-    const char *destination, const GeneratorTypeResolver *resolver);
+    Generator *generator, const AstNode *expression, const char *destination,
+    const GeneratorTypeResolver *resolver);
 
 /* Zapíše instrukci NOT pro negaci logické hodnoty. */
 int generator_emit_not(Generator *generator, const char *destination,
@@ -271,11 +280,11 @@ int generator_emit_not(Generator *generator, const char *destination,
 
 /* Zapíše instrukci AND pro logický součin dvou hodnot. */
 int generator_emit_and(Generator *generator, const char *destination,
-                        const char *left, const char *right);
+                       const char *left, const char *right);
 
 /* Zapíše instrukci OR pro logický součet dvou hodnot. */
 int generator_emit_or(Generator *generator, const char *destination,
-                       const char *left, const char *right);
+                      const char *left, const char *right);
 
 /* Zapíše instrukci LABEL pro vytvoření návěští. */
 int generator_emit_label(Generator *generator, const char *label);
@@ -305,12 +314,11 @@ int generator_emit_if_end(Generator *generator, const char *end_label);
 
 /* Vygeneruje začátek cyklu while a jeho návěští. */
 int generator_emit_while_begin(Generator *generator, char *start_label,
-                                size_t start_label_size, char *end_label,
-                                size_t end_label_size);
+                               size_t start_label_size, char *end_label,
+                               size_t end_label_size);
 
 /* Vygeneruje kontrolu podmínky cyklu while. */
-int generator_emit_while_condition(Generator *generator,
-                                   const char *condition,
+int generator_emit_while_condition(Generator *generator, const char *condition,
                                    const char *end_label);
 
 /* Vygeneruje skok na začátek cyklu a jeho koncové návěští. */

@@ -5,6 +5,15 @@
  * Kontroluje také generování rekurzivního volání funkce
  * a připravuje IFJcode26 pro ověření v interpretu.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje generování vnořených volání funkcí z
+ * AST. Testuje předávání složených argumentů, pořadí volání a správnou práci
+ * s dočasnými rámci. Kontroluje také generování rekurzivního volání funkce a
+ * připravuje IFJcode26 pro ověření v interpretu. použij třeba
+ * generator_init, generator_emit_program, generator_destroy.
+ */
 #include "../generator.h"
 
 #include <stdio.h>
@@ -15,9 +24,7 @@
 static void check(int ok, const char *message)
 {
     if (!ok) {
-        fprintf(stderr,
-                "test_generator_nested_calls: %s\n",
-                message);
+        fprintf(stderr, "test_generator_nested_calls: %s\n", message);
         exit(1);
     }
 }
@@ -27,66 +34,41 @@ static void check(int ok, const char *message)
  * Před konec funkce main vloží pouze instrukci WRITE LF@result,
  * aby bylo možné ověřit výsledek v interpretu.
  */
-static void save_interpreter_program(
-    const char *output,
-    const char *main_label)
+static void save_interpreter_program(const char *output, const char *main_label)
 {
     const char *end;
     const char *instruction = "WRITE LF@result\n";
-    const char *path =
-        "build/tests/generated_nested.ifjcode26";
+    const char *path = "build/tests/generated_nested.ifjcode26";
 
     FILE *file;
     size_t prefix_length;
     size_t suffix_length;
     size_t instruction_length = strlen(instruction);
 
-    check(
-        output != NULL && main_label != NULL,
-        "neplatny vystup generatoru"
-    );
+    check(output != NULL && main_label != NULL, "neplatny vystup generatoru");
 
     end = strstr(main_label, "POPFRAME\nRETURN\n");
 
-    check(
-        end != NULL,
-        "chybi konec funkce main"
-    );
+    check(end != NULL, "chybi konec funkce main");
 
     prefix_length = (size_t)(end - output);
     suffix_length = strlen(end);
 
     file = fopen(path, "wb");
 
-    check(
-        file != NULL,
-        "nelze otevrit vystupni soubor"
-    );
+    check(file != NULL, "nelze otevrit vystupni soubor");
 
-    check(
-        fwrite(output, 1, prefix_length, file)
-            == prefix_length,
-        "chyba zapisu zacatku programu"
-    );
+    check(fwrite(output, 1, prefix_length, file) == prefix_length,
+          "chyba zapisu zacatku programu");
 
-    check(
-        fwrite(
-            instruction, 1,
-            instruction_length, file
-        ) == instruction_length,
-        "chyba zapisu instrukce WRITE"
-    );
+    check(fwrite(instruction, 1, instruction_length, file) ==
+              instruction_length,
+          "chyba zapisu instrukce WRITE");
 
-    check(
-        fwrite(end, 1, suffix_length, file)
-            == suffix_length,
-        "chyba zapisu konce programu"
-    );
+    check(fwrite(end, 1, suffix_length, file) == suffix_length,
+          "chyba zapisu konce programu");
 
-    check(
-        fclose(file) == 0,
-        "chyba pri uzavirani souboru"
-    );
+    check(fclose(file) == 0, "chyba pri uzavirani souboru");
 }
 
 int main(void)
@@ -125,54 +107,27 @@ int main(void)
 
     AstNode program = {0};
 
-    AstNode *inner_args[] = {
-        &int3
-    };
+    AstNode *inner_args[] = {&int3};
 
-    AstNode *outer_args[] = {
-        &addition,
-        &inner_call
-    };
+    AstNode *outer_args[] = {&addition, &inner_call};
 
-    AstNode *recurse_args[] = {
-        &recurse_arg
-    };
+    AstNode *recurse_args[] = {&recurse_arg};
 
-    AstNode *main_statements[] = {
-        &result
-    };
+    AstNode *main_statements[] = {&result};
 
-    AstNode *inc_statements[] = {
-        &inc_ret
-    };
+    AstNode *inc_statements[] = {&inc_ret};
 
-    AstNode *combine_statements[] = {
-        &combine_ret
-    };
+    AstNode *combine_statements[] = {&combine_ret};
 
-    AstNode *recurse_statements[] = {
-        &recurse_ret
-    };
+    AstNode *recurse_statements[] = {&recurse_ret};
 
-    AstNode *functions[] = {
-        &inc_fn,
-        &combine_fn,
-        &recurse_fn,
-        &main_fn
-    };
+    AstNode *functions[] = {&inc_fn, &combine_fn, &recurse_fn, &main_fn};
 
-    FunctionParam inc_params[] = {
-        {"n", TYPE_INT}
-    };
+    FunctionParam inc_params[] = {{"n", TYPE_INT}};
 
-    FunctionParam combine_params[] = {
-        {"a", TYPE_INT},
-        {"b", TYPE_INT}
-    };
+    FunctionParam combine_params[] = {{"a", TYPE_INT}, {"b", TYPE_INT}};
 
-    FunctionParam recurse_params[] = {
-        {"n", TYPE_INT}
-    };
+    FunctionParam recurse_params[] = {{"n", TYPE_INT}};
 
     Generator generator;
     FILE *file = tmpfile();
@@ -186,10 +141,7 @@ int main(void)
     const char *recurse_label;
     const char *second_createframe;
 
-    check(
-        file != NULL,
-        "tmpfile selhal"
-    );
+    check(file != NULL, "tmpfile selhal");
 
     /* Připraví základní celočíselné literály. */
     int1.kind = AST_INT;
@@ -333,139 +285,79 @@ int main(void)
     program.as.program.count = 4;
 
     /* Vygeneruje výsledný program v jazyce IFJcode26. */
-    check(
-        generator_init(&generator, file) == 0,
-        "generator_init selhal"
-    );
+    check(generator_init(&generator, file) == 0, "generator_init selhal");
 
-    check(
-        generator_emit_program(
-            &generator, &program
-        ) == 0,
-        "generator_emit_program selhal"
-    );
+    check(generator_emit_program(&generator, &program) == 0,
+          "generator_emit_program selhal");
 
     generator_destroy(&generator);
 
     /* Načte vygenerovaný program pro kontrolu instrukcí. */
-    check(
-        fflush(file) == 0 &&
-        fseek(file, 0, SEEK_SET) == 0,
-        "cteni vystupu selhalo"
-    );
+    check(fflush(file) == 0 && fseek(file, 0, SEEK_SET) == 0,
+          "cteni vystupu selhalo");
 
-    length = fread(
-        output, 1, sizeof(output) - 1, file
-    );
+    length = fread(output, 1, sizeof(output) - 1, file);
 
-    check(
-        !ferror(file),
-        "chyba pri cteni vystupu"
-    );
+    check(!ferror(file), "chyba pri cteni vystupu");
 
-    check(
-        !(
-            length == sizeof(output) - 1 &&
-            fgetc(file) != EOF
-        ),
-        "vystup je prilis dlouhy"
-    );
+    check(!(length == sizeof(output) - 1 && fgetc(file) != EOF),
+          "vystup je prilis dlouhy");
 
     output[length] = '\0';
 
-    check(
-        fclose(file) == 0,
-        "fclose selhal"
-    );
+    check(fclose(file) == 0, "fclose selhal");
 
     /* Ověří hlavičku programu a přítomnost funkce main. */
-    check(
-        strstr(output, ".IFJcode26\n") != NULL,
-        "chybi hlavicka IFJcode26"
-    );
+    check(strstr(output, ".IFJcode26\n") != NULL, "chybi hlavicka IFJcode26");
 
-    main_label = strstr(
-        output, "LABEL %main\n"
-    );
+    main_label = strstr(output, "LABEL %main\n");
 
-    check(
-        main_label != NULL,
-        "chybi LABEL %main"
-    );
+    check(main_label != NULL, "chybi LABEL %main");
 
     /* Ověří správné pořadí vnitřního a vnějšího volání. */
-    call_inc = strstr(
-        main_label, "CALL %inc\n"
-    );
+    call_inc = strstr(main_label, "CALL %inc\n");
 
-    call_combine = strstr(
-        main_label, "CALL %combine\n"
-    );
+    call_combine = strstr(main_label, "CALL %combine\n");
 
-    check(
-        call_inc != NULL &&
-        call_combine != NULL &&
-        call_inc < call_combine,
-        "spatne poradi vnorenych volani"
-    );
+    check(call_inc != NULL && call_combine != NULL && call_inc < call_combine,
+          "spatne poradi vnorenych volani");
 
     /* Ověří výpočet složeného argumentu a předání obou hodnot. */
-    check(
-        strstr(main_label, "ADD LF@") != NULL,
-        "chybi vypocet slozeneho argumentu"
-    );
+    check(strstr(main_label, "ADD LF@") != NULL,
+          "chybi vypocet slozeneho argumentu");
 
-    check(
-        strstr(main_label, "MOVE TF@a LF@") != NULL,
-        "chybi prvni argument combine"
-    );
+    check(strstr(main_label, "MOVE TF@a LF@") != NULL,
+          "chybi prvni argument combine");
 
-    check(
-        strstr(main_label, "MOVE TF@b LF@") != NULL,
-        "chybi druhy argument combine"
-    );
+    check(strstr(main_label, "MOVE TF@b LF@") != NULL,
+          "chybi druhy argument combine");
 
     /*
      * Nový dočasný rámec pro combine musí vzniknout
      * až po návratu z vnitřního volání inc.
      */
-    second_createframe = strstr(
-        call_inc, "CREATEFRAME\n"
-    );
+    second_createframe = strstr(call_inc, "CREATEFRAME\n");
 
-    check(
-        second_createframe != NULL &&
-        second_createframe < call_combine,
-        "chybne poradi CREATEFRAME"
-    );
+    check(second_createframe != NULL && second_createframe < call_combine,
+          "chybne poradi CREATEFRAME");
 
     /* Ověří přítomnost rekurzivního volání ve funkci recurse. */
-    recurse_label = strstr(
-        output, "LABEL %recurse\n"
-    );
+    recurse_label = strstr(output, "LABEL %recurse\n");
 
-    check(
-        recurse_label != NULL &&
-        strstr(
-            recurse_label, "CALL %recurse\n"
-        ) != NULL,
-        "chybi rekurzivni CALL"
-    );
+    check(recurse_label != NULL &&
+              strstr(recurse_label, "CALL %recurse\n") != NULL,
+          "chybi rekurzivni CALL");
 
     /*
      * Uloží IFJcode26 pro následné spuštění v interpretu.
      * Do funkce main přidá pouze instrukci WRITE LF@result,
      * aby bylo možné ověřit výslednou hodnotu.
      */
-    save_interpreter_program(
-        output, main_label
-    );
+    save_interpreter_program(output, main_label);
 
     puts("test_generator_nested_calls: OK");
-    puts(
-        "IFJcode26 ulozen do "
-        "build/tests/generated_nested.ifjcode26"
-    );
+    puts("IFJcode26 ulozen do "
+         "build/tests/generated_nested.ifjcode26");
 
     return 0;
 }
