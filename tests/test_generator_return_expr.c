@@ -4,6 +4,15 @@
  * Kontroluje správné vygenerování instrukce ADD a uložení výsledku
  * na zásobník pomocí instrukce PUSHS.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje generování návratové hodnoty z
+ * aritmetického výrazu. Testuje funkci se dvěma celočíselnými parametry a
+ * příkazem return. Kontroluje správné vygenerování instrukce ADD a uložení
+ * výsledku na zásobník pomocí instrukce PUSHS. použij třeba generator_init,
+ * generator_emit_program, generator_destroy.
+ */
 #include "../generator.h"
 #include "generator_test_common.h"
 
@@ -21,10 +30,7 @@ int main(void)
     AstNode *functions[] = {&fn, &mainfn};
 
     /* Definuje dva celočíselné parametry funkce sum. */
-    FunctionParam params[] = {
-        {"a", TYPE_INT},
-        {"b", TYPE_INT}
-    };
+    FunctionParam params[] = {{"a", TYPE_INT}, {"b", TYPE_INT}};
 
     Generator generator;
     FILE *file = tmpfile();
@@ -77,25 +83,20 @@ int main(void)
     program.as.program.functions = functions;
 
     /* Vygeneruje IFJcode26 z připraveného AST. */
-    if (file == NULL ||
-        generator_init(&generator, file) != 0 ||
+    if (file == NULL || generator_init(&generator, file) != 0 ||
         generator_emit_program(&generator, &program) != 0) {
-        generator_test_fail(
-            "return a+b se nepodarilo vygenerovat");
+        generator_test_fail("return a+b se nepodarilo vygenerovat");
     }
 
     generator_destroy(&generator);
 
     /* Připraví výstupní soubor ke čtení vygenerovaného kódu. */
-    if (fflush(file) != 0 ||
-        fseek(file, 0, SEEK_SET) != 0) {
-        generator_test_fail(
-            "nepodarilo se precist vystup");
+    if (fflush(file) != 0 || fseek(file, 0, SEEK_SET) != 0) {
+        generator_test_fail("nepodarilo se precist vystup");
     }
 
     /* Načte vygenerovaný program do paměti. */
-    length = fread(
-        output, 1, sizeof(output) - 1, file);
+    length = fread(output, 1, sizeof(output) - 1, file);
     output[length] = '\0';
 
     fclose(file);
@@ -105,14 +106,9 @@ int main(void)
      * parametrů a následně instrukci PUSHS pro předání
      * vypočtené návratové hodnoty na zásobník.
      */
-    if (strstr(
-            output,
-            "ADD LF@%tmp0 LF@a LF@b\n") == NULL ||
-        strstr(
-            output,
-            "PUSHS LF@%tmp0\n") == NULL) {
-        generator_test_fail(
-            "return nevklada soucet na zasobnik");
+    if (strstr(output, "ADD LF@%tmp0 LF@a LF@b\n") == NULL ||
+        strstr(output, "PUSHS LF@%tmp0\n") == NULL) {
+        generator_test_fail("return nevklada soucet na zasobnik");
     }
 
     puts("test_generator_return_expr: OK");

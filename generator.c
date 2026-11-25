@@ -1,3 +1,7 @@
+/*
+ * IFJ26 – generátor cílového kódu IFJcode26
+ * Autor: Filip Jeřábek (xjerabf00)
+ */
 #include "generator.h"
 
 #include <errno.h>
@@ -5,12 +9,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Účely pomocných proměnných číselných výrazů. */
 enum {
     AST_NUMERIC_TEMP_NONE = 0,
     AST_NUMERIC_TEMP_RESULT = 1,
     AST_NUMERIC_TEMP_CONVERSION = 2
 };
 
+/* Přiřazuje uzlu AST pomocný operand a údaje o číselných typech. */
 typedef struct {
     const AstNode *expression;
     char operand[256];
@@ -66,9 +72,9 @@ static int valid_token(const char *token)
 /* Ověří název rámce GF, LF nebo TF. */
 static int valid_frame(const char *frame)
 {
-    return frame != NULL && (strcmp(frame, "GF") == 0 ||
-                             strcmp(frame, "LF") == 0 ||
-                             strcmp(frame, "TF") == 0);
+    return frame != NULL &&
+           (strcmp(frame, "GF") == 0 || strcmp(frame, "LF") == 0 ||
+            strcmp(frame, "TF") == 0);
 }
 
 /* Ověří znak použitý v názvu proměnné nebo návěští. */
@@ -115,8 +121,7 @@ static int valid_variable(const char *variable)
     }
     separator = strchr(variable, '@');
     if (separator == NULL || separator - variable != 2 ||
-        (strncmp(variable, "GF@", 3) != 0 &&
-         strncmp(variable, "LF@", 3) != 0 &&
+        (strncmp(variable, "GF@", 3) != 0 && strncmp(variable, "LF@", 3) != 0 &&
          strncmp(variable, "TF@", 3) != 0) ||
         !valid_variable_name(separator + 1)) {
         return 0;
@@ -143,6 +148,11 @@ static int valid_integer_constant(const char *value, long long *number)
     }
     return 1;
 }
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * zkontroluj mi valid_symbol a oprav validaci operandů podle typů v IFJcode26
+ */
 
 /* Ověří platnost symbolu v jazyce IFJcode26. */
 static int valid_symbol(const char *symbol)
@@ -198,6 +208,12 @@ static int make_name(const char *prefix, unsigned long number, char *buffer,
     written = snprintf(buffer, buffer_size, "%s%lu", prefix, number);
     return written < 0 || (size_t)written >= buffer_size ? -1 : 0;
 }
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * oprav zápis stringu, ať se správně escapují řídicí znaky, mezery, # a zpětné
+ * lomítko
+ */
 
 /* Zapíše obsah řetězce s potřebným escapováním znaků. */
 static int write_string_payload(Generator *generator, const char *value,
@@ -267,8 +283,8 @@ static int emit_binary_instruction(Generator *generator, const char *opcode,
                                    const char *destination, const char *left,
                                    const char *right)
 {
-    if (opcode == NULL || !valid_variable(destination) ||
-        !valid_symbol(left) || !valid_symbol(right)) {
+    if (opcode == NULL || !valid_variable(destination) || !valid_symbol(left) ||
+        !valid_symbol(right)) {
         return -1;
     }
     return write_line(generator, "%s %s %s %s", opcode, destination, left,
@@ -387,9 +403,9 @@ int generator_emit_ast_var_decl(Generator *generator,
     switch (declaration->as.var_decl.declared_type) {
     case TYPE_INT:
         if (declaration->as.var_decl.initializer->kind != AST_INT ||
-            generator_format_int_literal(
-                source, sizeof(source),
-                (long long)declaration->as.var_decl.initializer->as.int_literal) !=
+            generator_format_int_literal(source, sizeof(source),
+                                         (long long)declaration->as.var_decl
+                                             .initializer->as.int_literal) !=
                 0) {
             return -1;
         }
@@ -462,7 +478,8 @@ int generator_emit_ast_assignment(Generator *generator,
     switch (value->kind) {
     case AST_INT:
         if (generator_format_int_literal(source, sizeof(source),
-                                         (long long)value->as.int_literal) != 0) {
+                                         (long long)value->as.int_literal) !=
+            0) {
             return -1;
         }
         return generator_emit_move(generator, destination, source);
@@ -494,8 +511,8 @@ static int format_ast_int_operand(const AstNode *operand, char *buffer,
         return -1;
     }
     if (operand->kind == AST_INT) {
-        return generator_format_int_literal(
-            buffer, buffer_size, (long long)operand->as.int_literal);
+        return generator_format_int_literal(buffer, buffer_size,
+                                            (long long)operand->as.int_literal);
     }
     if (operand->kind != AST_IDENTIFIER || operand->as.identifier == NULL) {
         return -1;
@@ -551,13 +568,19 @@ static int validate_ast_int_expression(const AstNode *expression)
             return -1;
         }
         return validate_ast_int_expression(expression->as.binary.left) == 0 &&
-               validate_ast_int_expression(expression->as.binary.right) == 0
+                       validate_ast_int_expression(
+                           expression->as.binary.right) == 0
                    ? 0
                    : -1;
     default:
         return -1;
     }
 }
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav mi zvětšování pole, ošetři přetečení velikosti a když selže realloc
+ */
 
 /* Zvětší kapacitu pole pomocných proměnných podle potřeby. */
 static int reserve_ast_temp_bindings(Generator *generator, size_t required)
@@ -612,16 +635,21 @@ static int count_nested_ast_binary(const AstNode *expression, size_t *count)
         ++*count;
     }
     return count_nested_ast_binary(expression->as.binary.left, count) == 0 &&
-                   count_nested_ast_binary(expression->as.binary.right, count) ==
-                       0
+                   count_nested_ast_binary(expression->as.binary.right,
+                                           count) == 0
                ? 0
                : -1;
 }
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * oprav přípravu proměnných pro vnořené int výrazy, nesmí se deklarovat
+ * víckrát
+ */
+
 /* Připraví pomocné proměnné pro vnořený celočíselný výraz. */
 static int prepare_ast_int_expression(Generator *generator,
-                                      const AstNode *expression,
-                                      int nested)
+                                      const AstNode *expression, int nested)
 {
     char temporary[64];
     char operand[256];
@@ -641,7 +669,8 @@ static int prepare_ast_int_expression(Generator *generator,
     if (!nested || find_ast_temp_binding(generator, expression) != NULL) {
         return 0;
     }
-    if (generator_make_temporary(generator, temporary, sizeof(temporary)) != 0) {
+    if (generator_make_temporary(generator, temporary, sizeof(temporary)) !=
+        0) {
         return -1;
     }
     written = snprintf(operand, sizeof(operand), "LF@%s", temporary);
@@ -692,8 +721,7 @@ int generator_prepare_ast_int_binary_expr(Generator *generator,
 
 /* Ověří připravenost pomocných proměnných pro výraz. */
 static int ast_int_expression_is_prepared(Generator *generator,
-                                          const AstNode *expression,
-                                          int nested)
+                                          const AstNode *expression, int nested)
 {
     if (expression->kind != AST_BINARY) {
         return 0;
@@ -702,18 +730,23 @@ static int ast_int_expression_is_prepared(Generator *generator,
         return -1;
     }
     return ast_int_expression_is_prepared(generator, expression->as.binary.left,
-                                           1) == 0 &&
+                                          1) == 0 &&
                    ast_int_expression_is_prepared(
                        generator, expression->as.binary.right, 1) == 0
                ? 0
                : -1;
 }
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav tu funkci pro int výrazy, ať fungují i vnořené operace s připravenými
+ * mezivýsledky
+ */
+
 /* Rekurzivně vygeneruje celočíselný výraz z AST. */
 static int emit_ast_int_expression(Generator *generator,
                                    const AstNode *expression,
-                                   const char *destination,
-                                   int nested)
+                                   const char *destination, int nested)
 {
     char left[256];
     char right[256];
@@ -733,14 +766,14 @@ static int emit_ast_int_expression(Generator *generator,
     }
 
     if (expression->as.binary.left->kind == AST_BINARY) {
-        result = emit_ast_int_expression(generator,
-                                         expression->as.binary.left, NULL, 1);
+        result = emit_ast_int_expression(generator, expression->as.binary.left,
+                                         NULL, 1);
         if (result != 0) {
             return -1;
         }
         binding = find_ast_temp_binding(generator, expression->as.binary.left);
-        if (binding == NULL || snprintf(left, sizeof(left), "%s",
-                                        binding->operand) < 0) {
+        if (binding == NULL ||
+            snprintf(left, sizeof(left), "%s", binding->operand) < 0) {
             return -1;
         }
     } else if (format_ast_int_operand(expression->as.binary.left, left,
@@ -749,14 +782,14 @@ static int emit_ast_int_expression(Generator *generator,
     }
 
     if (expression->as.binary.right->kind == AST_BINARY) {
-        result = emit_ast_int_expression(generator,
-                                         expression->as.binary.right, NULL, 1);
+        result = emit_ast_int_expression(generator, expression->as.binary.right,
+                                         NULL, 1);
         if (result != 0) {
             return -1;
         }
         binding = find_ast_temp_binding(generator, expression->as.binary.right);
-        if (binding == NULL || snprintf(right, sizeof(right), "%s",
-                                        binding->operand) < 0) {
+        if (binding == NULL ||
+            snprintf(right, sizeof(right), "%s", binding->operand) < 0) {
             return -1;
         }
     } else if (format_ast_int_operand(expression->as.binary.right, right,
@@ -815,8 +848,7 @@ int generator_emit_ast_double_binary_expr(Generator *generator,
     if (generator == NULL || generator->output == NULL || generator->failed ||
         expression == NULL || expression->kind != AST_BINARY ||
         expression->as.binary.left == NULL ||
-        expression->as.binary.right == NULL ||
-        !valid_variable(destination) ||
+        expression->as.binary.right == NULL || !valid_variable(destination) ||
         format_ast_double_operand(expression->as.binary.left, left,
                                   sizeof(left)) != 0 ||
         format_ast_double_operand(expression->as.binary.right, right,
@@ -864,12 +896,13 @@ static int validate_ast_numeric_expression(const AstNode *expression)
 static int format_ast_numeric_operand(const AstNode *operand, char *buffer,
                                       size_t buffer_size)
 {
-    if (!is_numeric_ast_literal(operand) || buffer == NULL || buffer_size == 0) {
+    if (!is_numeric_ast_literal(operand) || buffer == NULL ||
+        buffer_size == 0) {
         return -1;
     }
     if (operand->kind == AST_INT) {
-        return generator_format_int_literal(
-            buffer, buffer_size, (long long)operand->as.int_literal);
+        return generator_format_int_literal(buffer, buffer_size,
+                                            (long long)operand->as.int_literal);
     }
     return generator_format_float_literal(buffer, buffer_size,
                                           operand->as.double_literal);
@@ -881,6 +914,11 @@ static int ast_numeric_expression_is_mixed(const AstNode *expression)
     return expression->as.binary.left->kind !=
            expression->as.binary.right->kind;
 }
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * doplň pomocnou proměnnou pro převod Int na Double ve smíšeném výrazu
+ */
 
 /* Připraví konverzní proměnnou pro smíšený číselný výraz. */
 int generator_prepare_ast_numeric_expr(Generator *generator,
@@ -902,9 +940,10 @@ int generator_prepare_ast_numeric_expr(Generator *generator,
     if (find_ast_temp_binding(generator, expression) != NULL) {
         return 0;
     }
-    if (reserve_ast_temp_bindings(
-            generator, generator->ast_temp_binding_count + 1) != 0 ||
-        generator_make_temporary(generator, temporary, sizeof(temporary)) != 0) {
+    if (reserve_ast_temp_bindings(generator,
+                                  generator->ast_temp_binding_count + 1) != 0 ||
+        generator_make_temporary(generator, temporary, sizeof(temporary)) !=
+            0) {
         return -1;
     }
     written = snprintf(operand, sizeof(operand), "LF@%s", temporary);
@@ -929,6 +968,12 @@ int generator_prepare_ast_numeric_expr(Generator *generator,
     memcpy(binding->operand, operand, (size_t)written + 1);
     return 0;
 }
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * oprav smíšené výrazy, převáděj správný operand na Double a používej správnou
+ * instrukci pro dělení
+ */
 
 /* Vygeneruje číselný výraz včetně potřebné konverze. */
 int generator_emit_ast_numeric_expr(Generator *generator,
@@ -1006,7 +1051,7 @@ int generator_emit_ast_numeric_expr(Generator *generator,
     switch (expression->as.binary.op) {
     case AST_OP_ADD:
         return generator_emit_add(generator, destination, left_operand,
-                                   right_operand);
+                                  right_operand);
     case AST_OP_SUBTRACT:
         return generator_emit_sub(generator, destination, left_operand,
                                   right_operand);
@@ -1021,16 +1066,26 @@ int generator_emit_ast_numeric_expr(Generator *generator,
     }
 }
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav mi formátování stringu do bufferu, hlídej velikost i při escapování
+ */
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * podle toho výstupu testu oprav escapování speciálních znaků
+ */
+
 /* Převede řetězcový literál na operand IFJcode26. */
-static int format_ast_string_operand(
-    const AstNode *operand, char *buffer, size_t buffer_size)
+static int format_ast_string_operand(const AstNode *operand, char *buffer,
+                                     size_t buffer_size)
 {
     size_t i;
     size_t position = 0;
 
     if (operand == NULL || operand->kind != AST_STRING ||
-        operand->as.string_literal.data == NULL ||
-        buffer == NULL || buffer_size < sizeof("string@")) {
+        operand->as.string_literal.data == NULL || buffer == NULL ||
+        buffer_size < sizeof("string@")) {
         return -1;
     }
 
@@ -1038,8 +1093,7 @@ static int format_ast_string_operand(
     position = sizeof("string@") - 1;
 
     for (i = 0; i < operand->as.string_literal.length; ++i) {
-        unsigned char c =
-            (unsigned char)operand->as.string_literal.data[i];
+        unsigned char c = (unsigned char)operand->as.string_literal.data[i];
 
         if (c > 127) {
             return -1;
@@ -1068,29 +1122,20 @@ static int format_ast_string_operand(
 }
 
 /* Získá operand řetězcové proměnné pomocí resolveru. */
-static int resolve_string_identifier(
-    const AstNode *operand,
-    const GeneratorTypeResolver *resolver,
-    char *buffer, size_t buffer_size)
+static int resolve_string_identifier(const AstNode *operand,
+                                     const GeneratorTypeResolver *resolver,
+                                     char *buffer, size_t buffer_size)
 {
     DataType type;
 
-    if (operand == NULL ||
-        operand->kind != AST_IDENTIFIER ||
-        operand->as.identifier == NULL ||
-        resolver == NULL ||
-        resolver->resolve == NULL ||
-        buffer == NULL ||
-        buffer_size == 0) {
+    if (operand == NULL || operand->kind != AST_IDENTIFIER ||
+        operand->as.identifier == NULL || resolver == NULL ||
+        resolver->resolve == NULL || buffer == NULL || buffer_size == 0) {
         return -1;
     }
 
-    if (resolver->resolve(
-            resolver->context,
-            operand->as.identifier,
-            &type,
-            buffer,
-            buffer_size) != 0) {
+    if (resolver->resolve(resolver->context, operand->as.identifier, &type,
+                          buffer, buffer_size) != 0) {
         return -1;
     }
 
@@ -1100,6 +1145,17 @@ static int resolve_string_identifier(
 
     return 0;
 }
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav funkci, ať bere i identifikátory přes resolver, ne jen literály
+ */
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * oprav tu funkci, ať vrací správný typ literálu i identifikátoru a správný
+ * kód při chybě
+ */
 
 /* Získá typ a operand číselné hodnoty nebo identifikátoru. */
 static int resolve_numeric_operand(const AstNode *operand,
@@ -1114,8 +1170,8 @@ static int resolve_numeric_operand(const AstNode *operand,
     }
     if (operand->kind == AST_INT) {
         *type = TYPE_INT;
-        return generator_format_int_literal(
-            buffer, buffer_size, (long long)operand->as.int_literal);
+        return generator_format_int_literal(buffer, buffer_size,
+                                            (long long)operand->as.int_literal);
     }
     if (operand->kind == AST_DOUBLE) {
         *type = TYPE_DOUBLE;
@@ -1127,8 +1183,8 @@ static int resolve_numeric_operand(const AstNode *operand,
         return -1;
     }
 
-    result = resolver->resolve(resolver->context, operand->as.identifier,
-                               type, buffer, buffer_size);
+    result = resolver->resolve(resolver->context, operand->as.identifier, type,
+                               buffer, buffer_size);
     if (result != 0 || (*type != TYPE_INT && *type != TYPE_DOUBLE) ||
         !valid_symbol(buffer)) {
         return -1;
@@ -1137,14 +1193,13 @@ static int resolve_numeric_operand(const AstNode *operand,
 }
 
 /* Vyhledá připravenou pomocnou proměnnou podle výrazu a účelu. */
-static AstTempBinding *find_ast_numeric_temp(
-    Generator *generator, const AstNode *expression,
-    const GeneratorTypeResolver *resolver, int role)
+static AstTempBinding *
+find_ast_numeric_temp(Generator *generator, const AstNode *expression,
+                      const GeneratorTypeResolver *resolver, int role)
 {
     AstTempBinding *bindings;
-    GeneratorResolveIdentifier callback = resolver == NULL
-                                               ? NULL
-                                               : resolver->resolve;
+    GeneratorResolveIdentifier callback =
+        resolver == NULL ? NULL : resolver->resolve;
     void *context = resolver == NULL ? NULL : resolver->context;
     size_t i;
 
@@ -1164,10 +1219,15 @@ static AstTempBinding *find_ast_numeric_temp(
     return NULL;
 }
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav ukládání pomocné proměnné, zohledni její účel, typ a kontext resolveru
+ */
+
 /* Vytvoří a uloží novou pomocnou číselnou proměnnou. */
-static int add_ast_numeric_temp(
-    Generator *generator, const AstNode *expression,
-    const GeneratorTypeResolver *resolver, int role, DataType result_type)
+static int add_ast_numeric_temp(Generator *generator, const AstNode *expression,
+                                const GeneratorTypeResolver *resolver, int role,
+                                DataType result_type)
 {
     AstTempBinding *bindings;
     AstTempBinding *binding;
@@ -1178,7 +1238,8 @@ static int add_ast_numeric_temp(
     if (generator == NULL || expression == NULL ||
         generator->ast_temp_binding_count >=
             generator->ast_temp_binding_capacity ||
-        generator_make_temporary(generator, temporary, sizeof(temporary)) != 0) {
+        generator_make_temporary(generator, temporary, sizeof(temporary)) !=
+            0) {
         return -1;
     }
     written = snprintf(operand, sizeof(operand), "LF@%s", temporary);
@@ -1207,17 +1268,16 @@ static int add_ast_numeric_temp(
 /* Ověří podporovaný aritmetický operátor. */
 static int numeric_operator_is_supported(AstOperator op)
 {
-    return op == AST_OP_ADD || op == AST_OP_SUBTRACT ||
-           op == AST_OP_MULTIPLY || op == AST_OP_DIVIDE;
+    return op == AST_OP_ADD || op == AST_OP_SUBTRACT || op == AST_OP_MULTIPLY ||
+           op == AST_OP_DIVIDE;
 }
 
 /* Určí výsledný typ číselné operace. */
 static DataType numeric_expression_result_type(DataType left_type,
                                                DataType right_type)
 {
-    return left_type == TYPE_DOUBLE || right_type == TYPE_DOUBLE
-               ? TYPE_DOUBLE
-               : TYPE_INT;
+    return left_type == TYPE_DOUBLE || right_type == TYPE_DOUBLE ? TYPE_DOUBLE
+                                                                 : TYPE_INT;
 }
 
 /* Bezpečně zvýší počet potřebných pomocných proměnných. */
@@ -1230,11 +1290,24 @@ static int increment_numeric_requirement(size_t *count)
     return 0;
 }
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav počítání pomocných proměnných i pro vnořené výrazy, unární minus a
+ * převody Int na Double
+ */
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * oprav funkci, ať správně určuje typ vnořeného výrazu a počet pomocných
+ * proměnných
+ */
+
 /* Spočítá pomocné proměnné potřebné pro číselný výraz. */
-static int count_numeric_requirements(
-    Generator *generator, const AstNode *expression,
-    const GeneratorTypeResolver *resolver, int root, size_t *count,
-    DataType *result_type)
+static int count_numeric_requirements(Generator *generator,
+                                      const AstNode *expression,
+                                      const GeneratorTypeResolver *resolver,
+                                      int root, size_t *count,
+                                      DataType *result_type)
 {
     char left_operand[256];
     DataType left_type;
@@ -1244,12 +1317,23 @@ static int count_numeric_requirements(
     if (expression == NULL || count == NULL || result_type == NULL) {
         return -1;
     }
-    if (expression->kind != AST_BINARY) {
-        if (resolve_numeric_operand(expression, resolver, left_operand,
-                                    sizeof(left_operand), result_type) != 0) {
+    if (expression->kind == AST_UNARY) {
+        if (expression->as.unary.op != AST_OP_NEGATE ||
+            count_numeric_requirements(generator, expression->as.unary.operand,
+                                       resolver, 0, count, result_type) != 0) {
+            return -1;
+        }
+        if (!root &&
+            find_ast_numeric_temp(generator, expression, resolver,
+                                  AST_NUMERIC_TEMP_RESULT) == NULL &&
+            increment_numeric_requirement(count) != 0) {
             return -1;
         }
         return 0;
+    }
+    if (expression->kind != AST_BINARY) {
+        return resolve_numeric_operand(expression, resolver, left_operand,
+                                       sizeof(left_operand), result_type);
     }
     if (!numeric_operator_is_supported(expression->as.binary.op) ||
         count_numeric_requirements(generator, expression->as.binary.left,
@@ -1260,9 +1344,9 @@ static int count_numeric_requirements(
     }
 
     current_type = numeric_expression_result_type(left_type, right_type);
-    if (!root && find_ast_numeric_temp(
-                     generator, expression, resolver,
-                     AST_NUMERIC_TEMP_RESULT) == NULL &&
+    if (!root &&
+        find_ast_numeric_temp(generator, expression, resolver,
+                              AST_NUMERIC_TEMP_RESULT) == NULL &&
         increment_numeric_requirement(count) != 0) {
         return -1;
     }
@@ -1276,30 +1360,56 @@ static int count_numeric_requirements(
     return 0;
 }
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * doplň do mojí funkce rekurzivní přípravu pomocných proměnných pro
+ * mezivýsledky a implicitní převody
+ */
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * oprav předávání výsledného typu při rekurzivním zpracování výrazu
+ */
+
 /* Rekurzivně připraví proměnné pro číselné podvýrazy. */
-static int prepare_numeric_node(
-    Generator *generator, const AstNode *expression,
-    const GeneratorTypeResolver *resolver, int root, DataType *result_type)
+static int prepare_numeric_node(Generator *generator, const AstNode *expression,
+                                const GeneratorTypeResolver *resolver, int root,
+                                DataType *result_type)
 {
     char left_operand[256];
     DataType left_type;
     DataType right_type;
     DataType current_type;
 
+    if (expression->kind == AST_UNARY) {
+        if (expression->as.unary.op != AST_OP_NEGATE ||
+            prepare_numeric_node(generator, expression->as.unary.operand,
+                                 resolver, 0, result_type) != 0) {
+            return -1;
+        }
+        if (!root &&
+            find_ast_numeric_temp(generator, expression, resolver,
+                                  AST_NUMERIC_TEMP_RESULT) == NULL &&
+            add_ast_numeric_temp(generator, expression, resolver,
+                                 AST_NUMERIC_TEMP_RESULT, *result_type) != 0) {
+            return -1;
+        }
+        return 0;
+    }
     if (expression->kind != AST_BINARY) {
         return resolve_numeric_operand(expression, resolver, left_operand,
                                        sizeof(left_operand), result_type);
     }
     if (prepare_numeric_node(generator, expression->as.binary.left, resolver, 0,
                              &left_type) != 0 ||
-        prepare_numeric_node(generator, expression->as.binary.right, resolver, 0,
-                             &right_type) != 0) {
+        prepare_numeric_node(generator, expression->as.binary.right, resolver,
+                             0, &right_type) != 0) {
         return -1;
     }
     current_type = numeric_expression_result_type(left_type, right_type);
-    if (!root && find_ast_numeric_temp(
-                     generator, expression, resolver,
-                     AST_NUMERIC_TEMP_RESULT) == NULL &&
+    if (!root &&
+        find_ast_numeric_temp(generator, expression, resolver,
+                              AST_NUMERIC_TEMP_RESULT) == NULL &&
         add_ast_numeric_temp(generator, expression, resolver,
                              AST_NUMERIC_TEMP_RESULT, current_type) != 0) {
         return -1;
@@ -1339,10 +1449,23 @@ int generator_prepare_ast_numeric_expr_with_resolver(
     return 0;
 }
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav kontrolu, jestli jsou připravené všechny pomocné proměnné i pro
+ * vnořené výrazy a převody
+ */
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * zkontroluj návratové hodnoty a oprav výsledný typ při kontrole vnořených
+ * výrazů
+ */
+
 /* Ověří připravenost všech pomocných číselných proměnných. */
-static int validate_numeric_prepared(
-    Generator *generator, const AstNode *expression,
-    const GeneratorTypeResolver *resolver, int root, DataType *result_type)
+static int validate_numeric_prepared(Generator *generator,
+                                     const AstNode *expression,
+                                     const GeneratorTypeResolver *resolver,
+                                     int root, DataType *result_type)
 {
     char operand[256];
     DataType left_type;
@@ -1350,6 +1473,18 @@ static int validate_numeric_prepared(
 
     if (expression == NULL || result_type == NULL) {
         return -1;
+    }
+    if (expression->kind == AST_UNARY) {
+        if (expression->as.unary.op != AST_OP_NEGATE ||
+            validate_numeric_prepared(generator, expression->as.unary.operand,
+                                      resolver, 0, result_type) != 0) {
+            return -1;
+        }
+        if (!root && find_ast_numeric_temp(generator, expression, resolver,
+                                           AST_NUMERIC_TEMP_RESULT) == NULL) {
+            return -1;
+        }
+        return 0;
     }
     if (expression->kind != AST_BINARY) {
         return resolve_numeric_operand(expression, resolver, operand,
@@ -1362,9 +1497,8 @@ static int validate_numeric_prepared(
                                   resolver, 0, &right_type) != 0) {
         return -1;
     }
-    if (!root && find_ast_numeric_temp(
-                     generator, expression, resolver,
-                     AST_NUMERIC_TEMP_RESULT) == NULL) {
+    if (!root && find_ast_numeric_temp(generator, expression, resolver,
+                                       AST_NUMERIC_TEMP_RESULT) == NULL) {
         return -1;
     }
     if (left_type != right_type &&
@@ -1376,11 +1510,22 @@ static int validate_numeric_prepared(
     return 0;
 }
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * oprav mi emit_numeric_node, ať fungují vnořené výrazy, unární minus a
+ * smíšené typy, rozhraní neměň
+ */
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * oprav emit_numeric_node podle výsledků testů číselných výrazů
+ */
+
 /* Rekurzivně vygeneruje číselný výraz a typové konverze. */
-static int emit_numeric_node(
-    Generator *generator, const AstNode *expression,
-    const char *destination, const GeneratorTypeResolver *resolver, int root,
-    DataType *result_type)
+static int emit_numeric_node(Generator *generator, const AstNode *expression,
+                             const char *destination,
+                             const GeneratorTypeResolver *resolver, int root,
+                             DataType *result_type)
 {
     AstTempBinding *result_binding;
     AstTempBinding *conversion_binding;
@@ -1392,19 +1537,29 @@ static int emit_numeric_node(
     const char *right;
     const char *target = destination;
 
-    if (expression->kind != AST_BINARY) {
+    if (expression->kind != AST_BINARY && expression->kind != AST_UNARY) {
         return resolve_numeric_operand(expression, resolver,
-                                       (char *)destination, 256,
-                                       result_type);
+                                       (char *)destination, 256, result_type);
     }
     if (!root) {
-        result_binding = find_ast_numeric_temp(
-            generator, expression, resolver, AST_NUMERIC_TEMP_RESULT);
+        result_binding = find_ast_numeric_temp(generator, expression, resolver,
+                                               AST_NUMERIC_TEMP_RESULT);
         if (result_binding == NULL) {
             return -1;
         }
         target = result_binding->operand;
         strcpy((char *)destination, target);
+    }
+    if (expression->kind == AST_UNARY) {
+        if (expression->as.unary.op != AST_OP_NEGATE ||
+            emit_numeric_node(generator, expression->as.unary.operand,
+                              left_operand, resolver, 0, result_type) != 0) {
+            return -1;
+        }
+        return generator_emit_sub(generator, target,
+                                  *result_type == TYPE_DOUBLE ? "float@0x0p+0"
+                                                              : "int@0",
+                                  left_operand);
     }
     if (emit_numeric_node(generator, expression->as.binary.left, left_operand,
                           resolver, 0, &left_type) != 0 ||
@@ -1463,6 +1618,12 @@ static int emit_numeric_node(
     }
 }
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * oprav číselné operace, ať výsledek odpovídá typům operandů, hlavně smíšené
+ * typy a dělení
+ */
+
 /* Vygeneruje připravený číselný výraz pomocí resolveru. */
 int generator_emit_ast_numeric_expr_with_resolver(
     Generator *generator, const AstNode *expression, const char *destination,
@@ -1477,7 +1638,7 @@ int generator_emit_ast_numeric_expr_with_resolver(
         return -1;
     }
 
-    if (expression->kind != AST_BINARY) {
+    if (expression->kind != AST_BINARY && expression->kind != AST_UNARY) {
         char operand[256];
 
         if (resolve_numeric_operand(expression, resolver, operand,
@@ -1492,6 +1653,12 @@ int generator_emit_ast_numeric_expr_with_resolver(
                              &result_type);
 }
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav přípravu porovnání i pro číselné podvýrazy a připrav proměnnou na
+ * případný převod
+ */
+
 /* Připraví pomocné proměnné pro porovnání operandů. */
 int generator_prepare_ast_comparison_with_resolver(
     Generator *generator, const AstNode *expression,
@@ -1505,19 +1672,15 @@ int generator_prepare_ast_comparison_with_resolver(
     size_t required = 0;
     size_t total;
 
-    if (generator == NULL || generator->output == NULL ||
-        generator->failed || expression == NULL ||
-        expression->kind != AST_BINARY) {
+    if (generator == NULL || generator->output == NULL || generator->failed ||
+        expression == NULL || expression->kind != AST_BINARY) {
         return -1;
     }
 
     op = expression->as.binary.op;
 
-    if (op != AST_OP_EQUAL &&
-        op != AST_OP_NOT_EQUAL &&
-        op != AST_OP_LESS &&
-        op != AST_OP_LESS_EQUAL &&
-        op != AST_OP_GREATER &&
+    if (op != AST_OP_EQUAL && op != AST_OP_NOT_EQUAL && op != AST_OP_LESS &&
+        op != AST_OP_LESS_EQUAL && op != AST_OP_GREATER &&
         op != AST_OP_GREATER_EQUAL) {
         return -1;
     }
@@ -1528,21 +1691,22 @@ int generator_prepare_ast_comparison_with_resolver(
         int right_string = 0;
 
         if (expression->as.binary.left->kind == AST_STRING) {
-            left_string = format_ast_string_operand(
-                expression->as.binary.left, left, sizeof(left)) == 0;
+            left_string = format_ast_string_operand(expression->as.binary.left,
+                                                    left, sizeof(left)) == 0;
         } else {
-            left_string = resolve_string_identifier(
-                expression->as.binary.left, resolver,
-                left, sizeof(left)) == 0;
+            left_string =
+                resolve_string_identifier(expression->as.binary.left, resolver,
+                                          left, sizeof(left)) == 0;
         }
 
         if (expression->as.binary.right->kind == AST_STRING) {
-            right_string = format_ast_string_operand(
-                expression->as.binary.right, right, sizeof(right)) == 0;
+            right_string =
+                format_ast_string_operand(expression->as.binary.right, right,
+                                          sizeof(right)) == 0;
         } else {
-            right_string = resolve_string_identifier(
-                expression->as.binary.right, resolver,
-                right, sizeof(right)) == 0;
+            right_string =
+                resolve_string_identifier(expression->as.binary.right, resolver,
+                                          right, sizeof(right)) == 0;
         }
 
         if (left_string || right_string) {
@@ -1550,12 +1714,10 @@ int generator_prepare_ast_comparison_with_resolver(
         }
     }
 
-        if (count_numeric_requirements(
-            generator, expression->as.binary.left, resolver, 0,
-            &required, &left_type) != 0 ||
-        count_numeric_requirements(
-            generator, expression->as.binary.right, resolver, 0,
-            &required, &right_type) != 0 ||
+    if (count_numeric_requirements(generator, expression->as.binary.left,
+                                   resolver, 0, &required, &left_type) != 0 ||
+        count_numeric_requirements(generator, expression->as.binary.right,
+                                   resolver, 0, &required, &right_type) != 0 ||
         required > SIZE_MAX - generator->ast_temp_binding_count) {
         return -1;
     }
@@ -1563,10 +1725,10 @@ int generator_prepare_ast_comparison_with_resolver(
     total = generator->ast_temp_binding_count + required;
 
     if (reserve_ast_temp_bindings(generator, total) != 0 ||
-        prepare_numeric_node(generator, expression->as.binary.left,
-                             resolver, 0, &left_type) != 0 ||
-        prepare_numeric_node(generator, expression->as.binary.right,
-                             resolver, 0, &right_type) != 0) {
+        prepare_numeric_node(generator, expression->as.binary.left, resolver, 0,
+                             &left_type) != 0 ||
+        prepare_numeric_node(generator, expression->as.binary.right, resolver,
+                             0, &right_type) != 0) {
         return -1;
     }
 
@@ -1574,27 +1736,36 @@ int generator_prepare_ast_comparison_with_resolver(
         return 0;
     }
 
-    if (find_ast_numeric_temp(
-            generator, expression, resolver,
-            AST_NUMERIC_TEMP_CONVERSION) != NULL) {
+    if (find_ast_numeric_temp(generator, expression, resolver,
+                              AST_NUMERIC_TEMP_CONVERSION) != NULL) {
         return 0;
     }
 
     if (generator->ast_temp_binding_count == SIZE_MAX ||
-        reserve_ast_temp_bindings(
-            generator, generator->ast_temp_binding_count + 1) != 0) {
+        reserve_ast_temp_bindings(generator,
+                                  generator->ast_temp_binding_count + 1) != 0) {
         return -1;
     }
 
-    return add_ast_numeric_temp(
-        generator, expression, resolver,
-        AST_NUMERIC_TEMP_CONVERSION, TYPE_BOOLEAN);
+    return add_ast_numeric_temp(generator, expression, resolver,
+                                AST_NUMERIC_TEMP_CONVERSION, TYPE_BOOLEAN);
 }
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * oprav porovnávání čísel a stringů, typ identifikátoru ber z resolveru
+ */
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * posílám výsledky testů, oprav tu funkci, ať funguje porovnávání různých
+ * číselných typů
+ */
 
 /* Vygeneruje porovnání hodnot s potřebnými konverzemi. */
 int generator_emit_ast_comparison_with_resolver(
-    Generator *generator, const AstNode *expression,
-    const char *destination, const GeneratorTypeResolver *resolver)
+    Generator *generator, const AstNode *expression, const char *destination,
+    const GeneratorTypeResolver *resolver)
 {
     char left[256];
     char right[256];
@@ -1605,86 +1776,82 @@ int generator_emit_ast_comparison_with_resolver(
     const char *left_operand = left;
     const char *right_operand = right;
 
-    if (generator == NULL || generator->output == NULL ||
-        generator->failed || expression == NULL ||
-        expression->kind != AST_BINARY ||
+    if (generator == NULL || generator->output == NULL || generator->failed ||
+        expression == NULL || expression->kind != AST_BINARY ||
         !valid_variable(destination)) {
         return -1;
     }
 
     op = expression->as.binary.op;
 
-    if (op != AST_OP_EQUAL &&
-        op != AST_OP_NOT_EQUAL &&
-        op != AST_OP_LESS &&
-        op != AST_OP_LESS_EQUAL &&
-        op != AST_OP_GREATER &&
+    if (op != AST_OP_EQUAL && op != AST_OP_NOT_EQUAL && op != AST_OP_LESS &&
+        op != AST_OP_LESS_EQUAL && op != AST_OP_GREATER &&
         op != AST_OP_GREATER_EQUAL) {
         return -1;
     }
 
-            if (expression->as.binary.left != NULL &&
+    if (expression->as.binary.left != NULL &&
         expression->as.binary.right != NULL) {
         int left_string = 0;
         int right_string = 0;
 
         if (expression->as.binary.left->kind == AST_STRING) {
-            left_string = format_ast_string_operand(
-                expression->as.binary.left, left, sizeof(left)) == 0;
+            left_string = format_ast_string_operand(expression->as.binary.left,
+                                                    left, sizeof(left)) == 0;
         } else {
-            left_string = resolve_string_identifier(
-                expression->as.binary.left, resolver,
-                left, sizeof(left)) == 0;
+            left_string =
+                resolve_string_identifier(expression->as.binary.left, resolver,
+                                          left, sizeof(left)) == 0;
         }
 
         if (expression->as.binary.right->kind == AST_STRING) {
-            right_string = format_ast_string_operand(
-                expression->as.binary.right, right, sizeof(right)) == 0;
+            right_string =
+                format_ast_string_operand(expression->as.binary.right, right,
+                                          sizeof(right)) == 0;
         } else {
-            right_string = resolve_string_identifier(
-                expression->as.binary.right, resolver,
-                right, sizeof(right)) == 0;
+            right_string =
+                resolve_string_identifier(expression->as.binary.right, resolver,
+                                          right, sizeof(right)) == 0;
         }
 
         if (left_string && right_string) {
-            return generator_emit_comparison(
-                generator, op, destination, left, right);
+            return generator_emit_comparison(generator, op, destination, left,
+                                             right);
         }
     }
 
-    if (emit_numeric_node(generator, expression->as.binary.left,
-                          left, resolver, 0, &left_type) != 0 ||
-        emit_numeric_node(generator, expression->as.binary.right,
-                          right, resolver, 0, &right_type) != 0) {
+    if (emit_numeric_node(generator, expression->as.binary.left, left, resolver,
+                          0, &left_type) != 0 ||
+        emit_numeric_node(generator, expression->as.binary.right, right,
+                          resolver, 0, &right_type) != 0) {
         return -1;
     }
 
     if (left_type != right_type) {
         conversion_binding = find_ast_numeric_temp(
-            generator, expression, resolver,
-            AST_NUMERIC_TEMP_CONVERSION);
+            generator, expression, resolver, AST_NUMERIC_TEMP_CONVERSION);
 
         if (conversion_binding == NULL) {
             return -1;
         }
 
         if (left_type == TYPE_INT) {
-            if (generator_emit_int2float(
-                    generator, conversion_binding->operand, left) != 0) {
+            if (generator_emit_int2float(generator, conversion_binding->operand,
+                                         left) != 0) {
                 return -1;
             }
             left_operand = conversion_binding->operand;
         } else {
-            if (generator_emit_int2float(
-                    generator, conversion_binding->operand, right) != 0) {
+            if (generator_emit_int2float(generator, conversion_binding->operand,
+                                         right) != 0) {
                 return -1;
             }
             right_operand = conversion_binding->operand;
         }
     }
 
-    return generator_emit_comparison(generator, op, destination,
-                                     left_operand, right_operand);
+    return generator_emit_comparison(generator, op, destination, left_operand,
+                                     right_operand);
 }
 
 /* Zapíše přiřazení hodnoty instrukcí MOVE. */
@@ -1735,8 +1902,7 @@ int generator_emit_concat(Generator *generator, const char *destination,
 
 /* Zapíše získání znaku z řetězce podle indexu. */
 int generator_emit_getchar(Generator *generator, const char *destination,
-                           const char *string_symbol,
-                           const char *index_symbol)
+                           const char *string_symbol, const char *index_symbol)
 {
     return emit_binary_instruction(generator, "GETCHAR", destination,
                                    string_symbol, index_symbol);
@@ -1746,8 +1912,7 @@ int generator_emit_getchar(Generator *generator, const char *destination,
 int generator_emit_float2int(Generator *generator, const char *destination,
                              const char *symbol)
 {
-    return emit_unary_instruction(generator, "FLOAT2INT", destination,
-                                  symbol);
+    return emit_unary_instruction(generator, "FLOAT2INT", destination, symbol);
 }
 
 /* Zapíše převod číselného kódu na znak. */
@@ -1759,8 +1924,7 @@ int generator_emit_int2char(Generator *generator, const char *destination,
 
 /* Zapíše získání číselného kódu znaku z řetězce. */
 int generator_emit_stri2int(Generator *generator, const char *destination,
-                            const char *string_symbol,
-                            const char *index_symbol)
+                            const char *string_symbol, const char *index_symbol)
 {
     return emit_binary_instruction(generator, "STRI2INT", destination,
                                    string_symbol, index_symbol);
@@ -1770,8 +1934,7 @@ int generator_emit_stri2int(Generator *generator, const char *destination,
 int generator_emit_float2str(Generator *generator, const char *destination,
                              const char *symbol)
 {
-    return emit_unary_instruction(generator, "FLOAT2STR", destination,
-                                  symbol);
+    return emit_unary_instruction(generator, "FLOAT2STR", destination, symbol);
 }
 
 /* Zapíše převod celého čísla na řetězec. */
@@ -1849,12 +2012,16 @@ int generator_emit_builtin_chr(Generator *generator)
     return 0;
 }
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav readInt a readDouble, když se načte nil, použij nulu správného typu
+ */
+
 /* Vygeneruje čtení číselné hodnoty s náhradní hodnotou při nil. */
 static int emit_builtin_read_numeric(Generator *generator,
                                      const char *entry_label,
                                      const char *nil_label,
-                                     const char *end_label,
-                                     const char *type,
+                                     const char *end_label, const char *type,
                                      const char *default_value)
 {
     if (generator_emit_label(generator, entry_label) != 0 ||
@@ -1882,9 +2049,9 @@ static int emit_builtin_read_numeric(Generator *generator,
 /* Vygeneruje implementaci vestavěné funkce readInt. */
 int generator_emit_builtin_readint(Generator *generator)
 {
-    return emit_builtin_read_numeric(
-        generator, "%builtin_readInt", "%builtin_readInt_nil",
-        "%builtin_readInt_end", "int", "int@0");
+    return emit_builtin_read_numeric(generator, "%builtin_readInt",
+                                     "%builtin_readInt_nil",
+                                     "%builtin_readInt_end", "int", "int@0");
 }
 
 /* Vygeneruje implementaci vestavěné funkce readDouble. */
@@ -1895,6 +2062,11 @@ int generator_emit_builtin_readdouble(Generator *generator)
         "%builtin_readDouble_end", "float", "float@0x0p+0");
 }
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * oprav kontrolu indexu u ord, pokud je mimo rozsah, vrať -1
+ */
+
 /* Vygeneruje implementaci vestavěné funkce ord. */
 int generator_emit_builtin_ord(Generator *generator)
 {
@@ -1904,16 +2076,15 @@ int generator_emit_builtin_ord(Generator *generator)
         generator_emit_defvar(generator, "LF", "result") != 0 ||
         generator_emit_defvar(generator, "LF", "is_valid") != 0 ||
         generator_emit_strlen(generator, "LF@length", "LF@arg0") != 0 ||
-        generator_emit_lt(generator, "LF@is_valid", "LF@arg1", "int@0") !=
-            0 ||
+        generator_emit_lt(generator, "LF@is_valid", "LF@arg1", "int@0") != 0 ||
         generator_emit_jumpifeq(generator, "%builtin_ord_invalid",
                                 "LF@is_valid", "bool@true") != 0 ||
-        generator_emit_lt(generator, "LF@is_valid", "LF@arg1",
-                          "LF@length") != 0 ||
+        generator_emit_lt(generator, "LF@is_valid", "LF@arg1", "LF@length") !=
+            0 ||
         generator_emit_jumpifeq(generator, "%builtin_ord_invalid",
                                 "LF@is_valid", "bool@false") != 0 ||
-        generator_emit_stri2int(generator, "LF@result", "LF@arg0",
-                                "LF@arg1") != 0 ||
+        generator_emit_stri2int(generator, "LF@result", "LF@arg0", "LF@arg1") !=
+            0 ||
         generator_emit_jump(generator, "%builtin_ord_end") != 0 ||
         generator_emit_label(generator, "%builtin_ord_invalid") != 0 ||
         generator_emit_move(generator, "LF@result", "int@-1") != 0 ||
@@ -1926,6 +2097,17 @@ int generator_emit_builtin_ord(Generator *generator)
     return 0;
 }
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav mi subStr, zkontroluj meze indexů, skládání stringu a ukončení chybou
+ * 40
+ */
+
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * oprav subStr, aby prošly testy mezních hodnot a neplatných indexů
+ */
+
 /* Vygeneruje implementaci vestavěné funkce subStr. */
 int generator_emit_builtin_substr(Generator *generator)
 {
@@ -1937,39 +2119,36 @@ int generator_emit_builtin_substr(Generator *generator)
         generator_emit_defvar(generator, "LF", "character") != 0 ||
         generator_emit_defvar(generator, "LF", "condition") != 0 ||
         generator_emit_strlen(generator, "LF@length", "LF@arg0") != 0 ||
-        generator_emit_lt(generator, "LF@condition", "LF@arg1", "int@0") !=
+        generator_emit_lt(generator, "LF@condition", "LF@arg1", "int@0") != 0 ||
+        generator_emit_jumpifeq(generator, "%builtin_subStr_error",
+                                "LF@condition", "bool@true") != 0 ||
+        generator_emit_lt(generator, "LF@condition", "LF@arg2", "int@0") != 0 ||
+        generator_emit_jumpifeq(generator, "%builtin_subStr_error",
+                                "LF@condition", "bool@true") != 0 ||
+        generator_emit_gt(generator, "LF@condition", "LF@arg1", "LF@arg2") !=
             0 ||
         generator_emit_jumpifeq(generator, "%builtin_subStr_error",
                                 "LF@condition", "bool@true") != 0 ||
-        generator_emit_lt(generator, "LF@condition", "LF@arg2", "int@0") !=
+        generator_emit_lt(generator, "LF@condition", "LF@arg1", "LF@length") !=
             0 ||
-        generator_emit_jumpifeq(generator, "%builtin_subStr_error",
-                                "LF@condition", "bool@true") != 0 ||
-        generator_emit_gt(generator, "LF@condition", "LF@arg1",
-                          "LF@arg2") != 0 ||
-        generator_emit_jumpifeq(generator, "%builtin_subStr_error",
-                                "LF@condition", "bool@true") != 0 ||
-        generator_emit_lt(generator, "LF@condition", "LF@arg1",
-                          "LF@length") != 0 ||
         generator_emit_jumpifeq(generator, "%builtin_subStr_error",
                                 "LF@condition", "bool@false") != 0 ||
-        generator_emit_gt(generator, "LF@condition", "LF@arg2",
-                          "LF@length") != 0 ||
+        generator_emit_gt(generator, "LF@condition", "LF@arg2", "LF@length") !=
+            0 ||
         generator_emit_jumpifeq(generator, "%builtin_subStr_error",
                                 "LF@condition", "bool@true") != 0 ||
         generator_emit_move(generator, "LF@result", "string@") != 0 ||
         generator_emit_move(generator, "LF@index", "LF@arg1") != 0 ||
         generator_emit_label(generator, "%builtin_subStr_loop") != 0 ||
-        generator_emit_lt(generator, "LF@condition", "LF@index",
-                          "LF@arg2") != 0 ||
+        generator_emit_lt(generator, "LF@condition", "LF@index", "LF@arg2") !=
+            0 ||
         generator_emit_jumpifeq(generator, "%builtin_subStr_end",
                                 "LF@condition", "bool@false") != 0 ||
         generator_emit_getchar(generator, "LF@character", "LF@arg0",
                                "LF@index") != 0 ||
         generator_emit_concat(generator, "LF@result", "LF@result",
                               "LF@character") != 0 ||
-        generator_emit_add(generator, "LF@index", "LF@index", "int@1") !=
-            0 ||
+        generator_emit_add(generator, "LF@index", "LF@index", "int@1") != 0 ||
         generator_emit_jump(generator, "%builtin_subStr_loop") != 0 ||
         generator_emit_label(generator, "%builtin_subStr_end") != 0 ||
         generator_emit_pushs(generator, "LF@result") != 0 ||
@@ -2055,7 +2234,7 @@ int generator_format_int_literal(char *buffer, size_t buffer_size,
 
 /* Naformátuje desetinný literál v hexadecimálním tvaru. */
 int generator_format_float_literal(char *buffer, size_t buffer_size,
-                                  double value)
+                                   double value)
 {
     int written;
 
@@ -2091,8 +2270,7 @@ int generator_emit_mul(Generator *generator, const char *destination,
 int generator_emit_idiv(Generator *generator, const char *destination,
                         const char *left, const char *right)
 {
-    return emit_binary_instruction(generator, "IDIV", destination, left,
-                                   right);
+    return emit_binary_instruction(generator, "IDIV", destination, left, right);
 }
 
 /* Zapíše instrukci pro desetinné dělení. */
@@ -2133,6 +2311,11 @@ int generator_emit_eq(Generator *generator, const char *destination,
     return emit_binary_instruction(generator, "EQ", destination, left, right);
 }
 
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav generování !=, <= a >= pomocí instrukcí EQ, LT, GT a NOT
+ */
+
 /* Vygeneruje zvolený relační operátor. */
 int generator_emit_comparison(Generator *generator, AstOperator op,
                               const char *destination, const char *left,
@@ -2140,8 +2323,8 @@ int generator_emit_comparison(Generator *generator, AstOperator op,
 {
     int result;
 
-    if (!valid_variable(destination) ||
-        !valid_symbol(left) || !valid_symbol(right)) {
+    if (!valid_variable(destination) || !valid_symbol(left) ||
+        !valid_symbol(right)) {
         return -1;
     }
 
@@ -2267,8 +2450,7 @@ int generator_emit_while_begin(Generator *generator, char *start_label,
 }
 
 /* Zapíše kontrolu podmínky cyklu while. */
-int generator_emit_while_condition(Generator *generator,
-                                   const char *condition,
+int generator_emit_while_condition(Generator *generator, const char *condition,
                                    const char *end_label)
 {
     return generator_emit_jumpifeq(generator, end_label, condition,
@@ -2350,6 +2532,5 @@ int generator_make_label(Generator *generator, char *buffer, size_t buffer_size)
     if (generator == NULL || generator->failed) {
         return -1;
     }
-    return make_name("%label", generator->label_counter++, buffer,
-                     buffer_size);
+    return make_name("%label", generator->label_counter++, buffer, buffer_size);
 }

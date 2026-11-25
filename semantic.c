@@ -1,3 +1,7 @@
+/*
+ * IFJ26 – sémantická analýza
+ * Autor: Filip Jeřábek (xjerabf00)
+ */
 #include "semantic.h"
 #include "ast.h"
 
@@ -5,7 +9,7 @@
 #include <stdlib.h>
 #include <stdint.h>
 
-/* Overi, zda je datovy typ povoleny pro promenne a parametry. */
+/* Ověří, zda je datový typ povolený pro proměnné a parametry. */
 static bool semantic_valid_type(DataType type)
 {
     switch (type) {
@@ -20,13 +24,11 @@ static bool semantic_valid_type(DataType type)
     }
 }
 
-/* Overi kompatibilitu dvou datovych typu. */
+/* Ověří kompatibilitu dvou datových typů. */
 bool semantic_types_compatible(DataType expected, DataType actual)
 {
-    if (expected == TYPE_UNKNOWN ||
-        actual == TYPE_UNKNOWN ||
-        expected == TYPE_ANY ||
-        actual == TYPE_ANY) {
+    if (expected == TYPE_UNKNOWN || actual == TYPE_UNKNOWN ||
+        expected == TYPE_ANY || actual == TYPE_ANY) {
         return false;
     }
 
@@ -41,7 +43,7 @@ bool semantic_types_compatible(DataType expected, DataType actual)
         return true;
     }
 
-    /* Jedina implicitni konverze je Int na Double. */
+    /* Jediná implicitní konverze je Int na Double. */
     if (expected == TYPE_DOUBLE && actual == TYPE_INT) {
         return true;
     }
@@ -49,11 +51,9 @@ bool semantic_types_compatible(DataType expected, DataType actual)
     return false;
 }
 
-/* Zkontroluje prirazeni do existujici promenne. */
-SemanticResult semantic_check_assignment(
-    Scope *scope,
-    const char *name,
-    DataType value_type)
+/* Zkontroluje přiřazení do existující proměnné. */
+SemanticResult semantic_check_assignment(Scope *scope, const char *name,
+                                         DataType value_type)
 {
     if (scope == NULL || name == NULL) {
         return SEMANTIC_INTERNAL_ERROR;
@@ -80,19 +80,16 @@ SemanticResult semantic_check_assignment(
     return SEMANTIC_OK;
 }
 
-/* Zaregistruje promennou a overi typ inicializace. */
-SemanticResult semantic_declare_variable(
-    Scope *scope,
-    const char *name,
-    DataType declared_type,
-    DataType value_type,
-    bool is_mutable)
+/* Zaregistruje proměnnou a ověří typ inicializace. */
+SemanticResult semantic_declare_variable(Scope *scope, const char *name,
+                                         DataType declared_type,
+                                         DataType value_type, bool is_mutable)
 {
     if (scope == NULL || name == NULL) {
         return SEMANTIC_INTERNAL_ERROR;
     }
 
-    if (avl_search(scope->symbols, name) != NULL) {
+    if (scope_search_local(scope, name) != NULL) {
         return SEMANTIC_REDEFINITION;
     }
 
@@ -102,8 +99,7 @@ SemanticResult semantic_declare_variable(
         final_type = value_type;
     }
 
-    if (!semantic_valid_type(final_type) ||
-        !semantic_valid_type(value_type)) {
+    if (!semantic_valid_type(final_type) || !semantic_valid_type(value_type)) {
         return SEMANTIC_TYPE_ERROR;
     }
 
@@ -112,10 +108,7 @@ SemanticResult semantic_declare_variable(
     }
 
     Symbol symbol = {
-        .kind = SYMBOL_VARIABLE,
-        .type = final_type,
-        .is_mutable = is_mutable
-    };
+        .kind = SYMBOL_VARIABLE, .type = final_type, .is_mutable = is_mutable};
 
     SymtableResult result = scope_insert(scope, name, &symbol);
 
@@ -130,12 +123,10 @@ SemanticResult semantic_declare_variable(
     return SEMANTIC_OK;
 }
 
-/* Zkontroluje existenci funkce a jeji argumenty. */
-SemanticResult semantic_check_function_call(
-    Scope *scope,
-    const char *name,
-    const DataType *argument_types,
-    size_t argument_count)
+/* Zkontroluje existenci funkce a její argumenty. */
+SemanticResult semantic_check_function_call(Scope *scope, const char *name,
+                                            const DataType *argument_types,
+                                            size_t argument_count)
 {
     if (scope == NULL || name == NULL ||
         (argument_count > 0 && argument_types == NULL)) {
@@ -160,12 +151,10 @@ SemanticResult semantic_check_function_call(
         DataType expected = node->symbol.params[i].type;
         DataType actual = argument_types[i];
 
-        /* TYPE_ANY povoluje vybrane typy vestavenych funkci. */
+        /* TYPE_ANY povoluje vybrané typy vestavěných funkcí. */
         if (expected == TYPE_ANY) {
-            if (actual == TYPE_INT ||
-                actual == TYPE_DOUBLE ||
-                actual == TYPE_STRING ||
-                actual == TYPE_UNIT) {
+            if (actual == TYPE_INT || actual == TYPE_DOUBLE ||
+                actual == TYPE_STRING || actual == TYPE_UNIT) {
                 continue;
             }
 
@@ -180,23 +169,19 @@ SemanticResult semantic_check_function_call(
     return SEMANTIC_OK;
 }
 
-/* Zaregistruje funkci do globalni tabulky symbolu. */
-SemanticResult semantic_declare_function(
-    Scope *global_scope,
-    const char *name,
-    const FunctionParam *params,
-    size_t param_count,
-    DataType return_type,
-    bool is_main)
+/* Zaregistruje funkci do globální tabulky symbolů. */
+SemanticResult semantic_declare_function(Scope *global_scope, const char *name,
+                                         const FunctionParam *params,
+                                         size_t param_count,
+                                         DataType return_type, bool is_main)
 {
     if (global_scope == NULL || name == NULL ||
         (param_count > 0 && params == NULL)) {
         return SEMANTIC_INTERNAL_ERROR;
     }
 
-    /* Neznamy typ je docasne povolen pro pozdejsi odvozeni. */
-    if (return_type != TYPE_UNKNOWN &&
-        !semantic_valid_type(return_type)) {
+    /* Neznámý typ je dočasně povolen pro pozdější odvození. */
+    if (return_type != TYPE_UNKNOWN && !semantic_valid_type(return_type)) {
         return SEMANTIC_TYPE_ERROR;
     }
 
@@ -230,21 +215,20 @@ SemanticResult semantic_declare_function(
         return SEMANTIC_ARGUMENT_ERROR;
     }
 
-    if (is_main && return_type != TYPE_UNIT) {
+    /* AI (ChatGPT): prompt "ok" – pokracovani kontroly syntaxe a semantiky podle IFJ26. */
+    if (is_main && return_type != TYPE_UNIT && return_type != TYPE_UNKNOWN) {
         return SEMANTIC_TYPE_ERROR;
     }
 
-    Symbol function = {
-        .kind = SYMBOL_FUNCTION,
-        .params = (FunctionParam *)params,
-        .param_count = param_count,
-        .return_type = return_type,
-        .is_main = is_main,
-        .has_explicit_return_type = (return_type != TYPE_UNKNOWN)
-    };
+    Symbol function = {.kind = SYMBOL_FUNCTION,
+                       .params = (FunctionParam *)params,
+                       .param_count = param_count,
+                       .return_type = return_type,
+                       .is_main = is_main,
+                       .has_explicit_return_type =
+                           (return_type != TYPE_UNKNOWN)};
 
-    SymtableResult result =
-        scope_insert(global_scope, name, &function);
+    SymtableResult result = scope_insert(global_scope, name, &function);
 
     if (result == SYMTABLE_DUPLICATE) {
         return SEMANTIC_REDEFINITION;
@@ -257,35 +241,14 @@ SemanticResult semantic_declare_function(
     return SEMANTIC_OK;
 }
 
-/* Spocita funkce oznacene jako @main. */
-static size_t count_main_functions(const AVLNode *node)
-{
-    if (node == NULL) {
-        return 0;
-    }
-
-    size_t count = 0;
-
-    if (node->symbol.kind == SYMBOL_FUNCTION &&
-        node->symbol.is_main) {
-        count = 1;
-    }
-
-    count += count_main_functions(node->left);
-    count += count_main_functions(node->right);
-
-    return count;
-}
-
-/* Overi existenci prave jedne vstupni funkce @main. */
+/* Ověří existenci právě jedné vstupní funkce @main. */
 SemanticResult semantic_check_main(const Scope *global_scope)
 {
     if (global_scope == NULL) {
         return SEMANTIC_INTERNAL_ERROR;
     }
 
-    size_t count =
-        count_main_functions(global_scope->symbols);
+    size_t count = scope_count_main_functions(global_scope);
 
     if (count == 0) {
         return SEMANTIC_UNDEFINED;
@@ -298,16 +261,12 @@ SemanticResult semantic_check_main(const Scope *global_scope)
     return SEMANTIC_OK;
 }
 
-/* Zaregistruje jednu vestavenou funkci. */
-static SemanticResult register_builtin(
-    Scope *scope,
-    const char *name,
-    const DataType *types,
-    size_t count,
-    DataType return_type)
+/* Zaregistruje jednu vestavěnou funkci. */
+static SemanticResult register_builtin(Scope *scope, const char *name,
+                                       const DataType *types, size_t count,
+                                       DataType return_type)
 {
-    if (scope == NULL || name == NULL ||
-        (count > 0 && types == NULL)) {
+    if (scope == NULL || name == NULL || (count > 0 && types == NULL)) {
         return SEMANTIC_INTERNAL_ERROR;
     }
 
@@ -322,17 +281,14 @@ static SemanticResult register_builtin(
         params[i].type = types[i];
     }
 
-    Symbol function = {
-        .kind = SYMBOL_FUNCTION,
-        .params = count > 0 ? params : NULL,
-        .param_count = count,
-        .return_type = return_type,
-        .is_main = false,
-        .has_explicit_return_type = true
-    };
+    Symbol function = {.kind = SYMBOL_FUNCTION,
+                       .params = count > 0 ? params : NULL,
+                       .param_count = count,
+                       .return_type = return_type,
+                       .is_main = false,
+                       .has_explicit_return_type = true};
 
-    SymtableResult result =
-        scope_insert(scope, name, &function);
+    SymtableResult result = scope_insert(scope, name, &function);
 
     if (result == SYMTABLE_DUPLICATE) {
         return SEMANTIC_REDEFINITION;
@@ -345,7 +301,7 @@ static SemanticResult register_builtin(
     return SEMANTIC_OK;
 }
 
-/* Zaregistruje vsechny podporovane vestavene funkce IFJ26. */
+/* Zaregistruje všechny podporované vestavěné funkce IFJ26. */
 SemanticResult semantic_register_builtins(Scope *global_scope)
 {
     if (global_scope == NULL) {
@@ -359,22 +315,16 @@ SemanticResult semantic_register_builtins(Scope *global_scope)
     const DataType one_string[] = {TYPE_STRING};
     const DataType one_int[] = {TYPE_INT};
 
-    const DataType string_int[] = {
-        TYPE_STRING, TYPE_INT
-    };
+    const DataType string_int[] = {TYPE_STRING, TYPE_INT};
 
-    const DataType substring[] = {
-        TYPE_STRING, TYPE_INT, TYPE_INT
-    };
+    const DataType substring[] = {TYPE_STRING, TYPE_INT, TYPE_INT};
 
-#define REGISTER(name, types, count, ret)                  \
-    do {                                                   \
-        result = register_builtin(                         \
-            global_scope, name, types, count, ret          \
-        );                                                 \
-        if (result != SEMANTIC_OK) {                       \
-            return result;                                \
-        }                                                  \
+#define REGISTER(name, types, count, ret)                                      \
+    do {                                                                       \
+        result = register_builtin(global_scope, name, types, count, ret);      \
+        if (result != SEMANTIC_OK) {                                           \
+            return result;                                                     \
+        }                                                                      \
     } while (0)
 
     REGISTER("print", any, 1, TYPE_UNIT);
@@ -393,21 +343,17 @@ SemanticResult semantic_register_builtins(Scope *global_scope)
     return SEMANTIC_OK;
 }
 
-/* Ziska navratovy typ funkce z tabulky symbolu. */
-SemanticResult semantic_get_function_return_type(
-    Scope *scope,
-    const char *name,
-    DataType *return_type)
+/* Získá návratový typ funkce z tabulky symbolů. */
+SemanticResult semantic_get_function_return_type(Scope *scope, const char *name,
+                                                 DataType *return_type)
 {
-    if (scope == NULL || name == NULL ||
-        return_type == NULL) {
+    if (scope == NULL || name == NULL || return_type == NULL) {
         return SEMANTIC_INTERNAL_ERROR;
     }
 
     AVLNode *node = scope_search(scope, name);
 
-    if (node == NULL ||
-        node->symbol.kind != SYMBOL_FUNCTION) {
+    if (node == NULL || node->symbol.kind != SYMBOL_FUNCTION) {
         return SEMANTIC_UNDEFINED;
     }
 
@@ -420,46 +366,38 @@ SemanticResult semantic_get_function_return_type(
     return SEMANTIC_OK;
 }
 
-/* Zkontroluje typ hodnoty vracene prikazem return. */
-SemanticResult semantic_check_return(
-    DataType function_return_type,
-    DataType value_type,
-    bool has_value)
+/* Zkontroluje typ hodnoty vracené příkazem return. */
+SemanticResult semantic_check_return(DataType function_return_type,
+                                     DataType value_type, bool has_value)
 {
     if (!semantic_valid_type(function_return_type)) {
         return SEMANTIC_TYPE_ERROR;
     }
 
     if (!has_value) {
-        return function_return_type == TYPE_UNIT
-            ? SEMANTIC_OK
-            : SEMANTIC_TYPE_ERROR;
+        return function_return_type == TYPE_UNIT ? SEMANTIC_OK
+                                                 : SEMANTIC_TYPE_ERROR;
     }
 
     if (!semantic_valid_type(value_type)) {
         return SEMANTIC_TYPE_ERROR;
     }
 
-    /* Funkce s typem Unit muze zahodit vracenou hodnotu. */
+    /* Funkce s typem Unit může zahodit vracenou hodnotu. */
     if (function_return_type == TYPE_UNIT) {
         return SEMANTIC_OK;
     }
 
-    if (!semantic_types_compatible(
-            function_return_type,
-            value_type)) {
+    if (!semantic_types_compatible(function_return_type, value_type)) {
         return SEMANTIC_TYPE_ERROR;
     }
 
     return SEMANTIC_OK;
 }
 
-/* Zkontroluje aritmetickou operaci a urci typ vysledku. */
-SemanticResult semantic_check_arithmetic(
-    ArithmeticOp op,
-    DataType left,
-    DataType right,
-    DataType *result_type)
+/* Zkontroluje aritmetickou operaci a určí typ výsledku. */
+SemanticResult semantic_check_arithmetic(ArithmeticOp op, DataType left,
+                                         DataType right, DataType *result_type)
 {
     if (result_type == NULL) {
         return SEMANTIC_INTERNAL_ERROR;
@@ -467,23 +405,18 @@ SemanticResult semantic_check_arithmetic(
 
     *result_type = TYPE_UNKNOWN;
 
-    if (op != OP_ADD && op != OP_SUB &&
-        op != OP_MUL && op != OP_DIV) {
+    if (op != OP_ADD && op != OP_SUB && op != OP_MUL && op != OP_DIV) {
         return SEMANTIC_INTERNAL_ERROR;
     }
 
-    if (op == OP_ADD &&
-        left == TYPE_STRING &&
-        right == TYPE_STRING) {
+    if (op == OP_ADD && left == TYPE_STRING && right == TYPE_STRING) {
         *result_type = TYPE_STRING;
         return SEMANTIC_OK;
     }
 
-    bool left_numeric =
-        left == TYPE_INT || left == TYPE_DOUBLE;
+    bool left_numeric = left == TYPE_INT || left == TYPE_DOUBLE;
 
-    bool right_numeric =
-        right == TYPE_INT || right == TYPE_DOUBLE;
+    bool right_numeric = right == TYPE_INT || right == TYPE_DOUBLE;
 
     if (!left_numeric || !right_numeric) {
         return SEMANTIC_TYPE_ERROR;
@@ -498,12 +431,9 @@ SemanticResult semantic_check_arithmetic(
     return SEMANTIC_OK;
 }
 
-/* Zkontroluje relacni operaci a urci typ vysledku. */
-SemanticResult semantic_check_relational(
-    RelationalOp op,
-    DataType left,
-    DataType right,
-    DataType *result_type)
+/* Zkontroluje relační operaci a určí typ výsledku. */
+SemanticResult semantic_check_relational(RelationalOp op, DataType left,
+                                         DataType right, DataType *result_type)
 {
     if (result_type == NULL) {
         return SEMANTIC_INTERNAL_ERROR;
@@ -515,30 +445,23 @@ SemanticResult semantic_check_relational(
         return SEMANTIC_INTERNAL_ERROR;
     }
 
-    bool left_numeric =
-        left == TYPE_INT || left == TYPE_DOUBLE;
+    bool left_numeric = left == TYPE_INT || left == TYPE_DOUBLE;
 
-    bool right_numeric =
-        right == TYPE_INT || right == TYPE_DOUBLE;
+    bool right_numeric = right == TYPE_INT || right == TYPE_DOUBLE;
 
     bool both_numeric = left_numeric && right_numeric;
 
-    bool both_strings =
-        left == TYPE_STRING && right == TYPE_STRING;
+    bool both_strings = left == TYPE_STRING && right == TYPE_STRING;
 
-    if (op == OP_LT || op == OP_LE ||
-        op == OP_GT || op == OP_GE) {
+    if (op == OP_LT || op == OP_LE || op == OP_GT || op == OP_GE) {
 
         if (!both_numeric && !both_strings) {
             return SEMANTIC_TYPE_ERROR;
         }
     } else {
         bool same_type =
-            left == right &&
-            (left == TYPE_INT ||
-             left == TYPE_DOUBLE ||
-             left == TYPE_STRING ||
-             left == TYPE_UNIT);
+            left == right && (left == TYPE_INT || left == TYPE_DOUBLE ||
+                              left == TYPE_STRING || left == TYPE_UNIT);
 
         if (!same_type && !both_numeric) {
             return SEMANTIC_TYPE_ERROR;
@@ -550,11 +473,9 @@ SemanticResult semantic_check_relational(
     return SEMANTIC_OK;
 }
 
-/* Ulozi odvozeny navratovy typ funkce do tabulky symbolu. */
-SemanticResult semantic_set_function_return_type(
-    Scope *scope,
-    const char *name,
-    DataType inferred_type)
+/* Uloží odvozený návratový typ funkce do tabulky symbolů. */
+SemanticResult semantic_set_function_return_type(Scope *scope, const char *name,
+                                                 DataType inferred_type)
 {
     if (scope == NULL || name == NULL) {
         return SEMANTIC_INTERNAL_ERROR;
@@ -566,8 +487,7 @@ SemanticResult semantic_set_function_return_type(
 
     AVLNode *node = scope_search(scope, name);
 
-    if (node == NULL ||
-        node->symbol.kind != SYMBOL_FUNCTION) {
+    if (node == NULL || node->symbol.kind != SYMBOL_FUNCTION) {
         return SEMANTIC_UNDEFINED;
     }
 
@@ -581,25 +501,20 @@ SemanticResult semantic_set_function_return_type(
     return SEMANTIC_OK;
 }
 
-/* Overi povinnost explicitniho navratoveho typu funkce. */
+/* Ověří povinnost explicitního návratového typu funkce. */
 SemanticResult semantic_check_function_return_requirement(
-    bool has_explicit_return_type,
-    bool contains_return,
-    bool is_recursive)
+    bool has_explicit_return_type, bool contains_return, bool is_recursive)
 {
-    if ((contains_return || is_recursive) &&
-        !has_explicit_return_type) {
+    if ((contains_return || is_recursive) && !has_explicit_return_type) {
         return SEMANTIC_TYPE_ERROR;
     }
 
     return SEMANTIC_OK;
 }
 
-/* Zkontroluje unarni minus a urci typ vysledku. */
-SemanticResult semantic_check_unary(
-    UnaryOp op,
-    DataType operand_type,
-    DataType *result_type)
+/* Zkontroluje unární minus a určí typ výsledku. */
+SemanticResult semantic_check_unary(UnaryOp op, DataType operand_type,
+                                    DataType *result_type)
 {
     if (result_type == NULL) {
         return SEMANTIC_INTERNAL_ERROR;
@@ -611,8 +526,7 @@ SemanticResult semantic_check_unary(
         return SEMANTIC_INTERNAL_ERROR;
     }
 
-    if (operand_type != TYPE_INT &&
-        operand_type != TYPE_DOUBLE) {
+    if (operand_type != TYPE_INT && operand_type != TYPE_DOUBLE) {
         return SEMANTIC_TYPE_ERROR;
     }
 
@@ -621,34 +535,29 @@ SemanticResult semantic_check_unary(
     return SEMANTIC_OK;
 }
 
-/* Overi platnost relacni podminky. */
-SemanticResult semantic_check_condition(
-    DataType condition_type,
-    bool is_relational_expression)
+/* Ověří platnost relační podmínky. */
+SemanticResult semantic_check_condition(DataType condition_type,
+                                        bool is_relational_expression)
 {
-    if (condition_type != TYPE_BOOLEAN ||
-        !is_relational_expression) {
+    if (condition_type != TYPE_BOOLEAN || !is_relational_expression) {
         return SEMANTIC_TYPE_ERROR;
     }
 
     return SEMANTIC_OK;
 }
 
-/* Zaregistruje parametry funkce do jejiho scope. */
-SemanticResult semantic_register_parameters(
-    Scope *function_scope,
-    const FunctionParam *params,
-    size_t param_count)
+/* Zaregistruje parametry funkce do jejího rozsahu platnosti. */
+SemanticResult semantic_register_parameters(Scope *function_scope,
+                                            const FunctionParam *params,
+                                            size_t param_count)
 {
-    if (function_scope == NULL ||
-        (param_count > 0 && params == NULL)) {
+    if (function_scope == NULL || (param_count > 0 && params == NULL)) {
         return SEMANTIC_INTERNAL_ERROR;
     }
 
-    /* Pred vlozenim zkontroluje vsechny parametry. */
+    /* Před vložením zkontroluje všechny parametry. */
     for (size_t i = 0; i < param_count; i++) {
-        if (params[i].name == NULL ||
-            params[i].name[0] == '\0') {
+        if (params[i].name == NULL || params[i].name[0] == '\0') {
             return SEMANTIC_INTERNAL_ERROR;
         }
 
@@ -656,22 +565,18 @@ SemanticResult semantic_register_parameters(
             return SEMANTIC_TYPE_ERROR;
         }
 
-        if (avl_search(
-                function_scope->symbols,
-                params[i].name) != NULL) {
+        if (scope_search_local(function_scope, params[i].name) != NULL) {
             return SEMANTIC_REDEFINITION;
         }
 
         for (size_t j = 0; j < i; j++) {
-            if (strcmp(
-                    params[i].name,
-                    params[j].name) == 0) {
+            if (strcmp(params[i].name, params[j].name) == 0) {
                 return SEMANTIC_REDEFINITION;
             }
         }
     }
 
-    /* Parametry se ukladaji jako nemodifikovatelne promenne. */
+    /* Parametry se ukládají jako neměnné proměnné. */
     for (size_t i = 0; i < param_count; i++) {
         Symbol symbol = {0};
 
@@ -679,11 +584,8 @@ SemanticResult semantic_register_parameters(
         symbol.type = params[i].type;
         symbol.is_mutable = false;
 
-        SymtableResult result = scope_insert(
-            function_scope,
-            params[i].name,
-            &symbol
-        );
+        SymtableResult result =
+            scope_insert(function_scope, params[i].name, &symbol);
 
         if (result == SYMTABLE_DUPLICATE) {
             return SEMANTIC_REDEFINITION;
@@ -697,11 +599,10 @@ SemanticResult semantic_register_parameters(
     return SEMANTIC_OK;
 }
 
-/* Urci vysledny typ bloku podle posledniho prikazu. */
-SemanticResult semantic_get_block_result_type(
-    BlockLastStatement last_statement,
-    DataType statement_type,
-    DataType *result_type)
+/* Určí výsledný typ bloku podle posledního příkazu. */
+SemanticResult semantic_get_block_result_type(BlockLastStatement last_statement,
+                                              DataType statement_type,
+                                              DataType *result_type)
 {
     if (result_type == NULL) {
         return SEMANTIC_INTERNAL_ERROR;
@@ -730,35 +631,28 @@ SemanticResult semantic_get_block_result_type(
     }
 }
 
-/* Zaregistruje vsechny funkce AST pred kontrolou jejich tel. */
-static SemanticResult semantic_register_ast_functions(
-    const AstNode *program,
-    Scope *global_scope)
+/* Zaregistruje všechny funkce AST před kontrolou jejich těl. */
+static SemanticResult semantic_register_ast_functions(const AstNode *program,
+                                                      Scope *global_scope)
 {
     if (program == NULL || global_scope == NULL ||
         program->kind != AST_PROGRAM) {
         return SEMANTIC_INTERNAL_ERROR;
     }
 
-    /* Registrace pred kontrolou tel umoznuje dopredna volani. */
+    /* Registrace před kontrolou těl umožňuje dopředná volání. */
     for (size_t i = 0; i < program->as.program.count; ++i) {
-        const AstNode *function =
-            program->as.program.functions[i];
+        const AstNode *function = program->as.program.functions[i];
 
-        if (function == NULL ||
-            function->kind != AST_FUNCTION ||
+        if (function == NULL || function->kind != AST_FUNCTION ||
             function->as.function.name == NULL) {
             return SEMANTIC_INTERNAL_ERROR;
         }
 
         SemanticResult result = semantic_declare_function(
-            global_scope,
-            function->as.function.name,
-            function->as.function.params,
-            function->as.function.param_count,
-            function->as.function.return_type,
-            function->as.function.is_main
-        );
+            global_scope, function->as.function.name,
+            function->as.function.params, function->as.function.param_count,
+            function->as.function.return_type, function->as.function.is_main);
 
         if (result != SEMANTIC_OK) {
             return result;
@@ -768,14 +662,18 @@ static SemanticResult semantic_register_ast_functions(
     return semantic_check_main(global_scope);
 }
 
-/* Rekurzivne urci datovy typ vyrazu reprezentovaneho AST. */
-static SemanticResult semantic_ast_expression_type(
-    const AstNode *expression,
-    Scope *scope,
-    DataType *result_type)
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav zpracování argumentů funkce, zkontroluj alokaci pole typů a jeho
+ * uvolnění ve všech případech
+ */
+
+/* Rekurzivně určí datový typ výrazu reprezentovaného AST. */
+static SemanticResult semantic_ast_expression_type(const AstNode *expression,
+                                                   Scope *scope,
+                                                   DataType *result_type)
 {
-    if (expression == NULL || scope == NULL ||
-        result_type == NULL) {
+    if (expression == NULL || scope == NULL || result_type == NULL) {
         return SEMANTIC_INTERNAL_ERROR;
     }
 
@@ -801,10 +699,7 @@ static SemanticResult semantic_ast_expression_type(
             return SEMANTIC_INTERNAL_ERROR;
         }
 
-        AVLNode *symbol = scope_search(
-            scope,
-            expression->as.identifier
-        );
+        AVLNode *symbol = scope_search(scope, expression->as.identifier);
 
         if (symbol == NULL) {
             return SEMANTIC_UNDEFINED;
@@ -822,10 +717,7 @@ static SemanticResult semantic_ast_expression_type(
         DataType operand_type = TYPE_UNKNOWN;
 
         SemanticResult result = semantic_ast_expression_type(
-            expression->as.unary.operand,
-            scope,
-            &operand_type
-        );
+            expression->as.unary.operand, scope, &operand_type);
 
         if (result != SEMANTIC_OK) {
             return result;
@@ -835,11 +727,7 @@ static SemanticResult semantic_ast_expression_type(
             return SEMANTIC_INTERNAL_ERROR;
         }
 
-        return semantic_check_unary(
-            OP_UNARY_MINUS,
-            operand_type,
-            result_type
-        );
+        return semantic_check_unary(OP_UNARY_MINUS, operand_type, result_type);
     }
 
     case AST_BINARY: {
@@ -847,20 +735,14 @@ static SemanticResult semantic_ast_expression_type(
         DataType right_type = TYPE_UNKNOWN;
 
         SemanticResult result = semantic_ast_expression_type(
-            expression->as.binary.left,
-            scope,
-            &left_type
-        );
+            expression->as.binary.left, scope, &left_type);
 
         if (result != SEMANTIC_OK) {
             return result;
         }
 
-        result = semantic_ast_expression_type(
-            expression->as.binary.right,
-            scope,
-            &right_type
-        );
+        result = semantic_ast_expression_type(expression->as.binary.right,
+                                              scope, &right_type);
 
         if (result != SEMANTIC_OK) {
             return result;
@@ -868,12 +750,9 @@ static SemanticResult semantic_ast_expression_type(
 
         AstOperator ast_op = expression->as.binary.op;
 
-        if (ast_op == AST_OP_LESS ||
-            ast_op == AST_OP_LESS_EQUAL ||
-            ast_op == AST_OP_GREATER ||
-            ast_op == AST_OP_GREATER_EQUAL ||
-            ast_op == AST_OP_EQUAL ||
-            ast_op == AST_OP_NOT_EQUAL) {
+        if (ast_op == AST_OP_LESS || ast_op == AST_OP_LESS_EQUAL ||
+            ast_op == AST_OP_GREATER || ast_op == AST_OP_GREATER_EQUAL ||
+            ast_op == AST_OP_EQUAL || ast_op == AST_OP_NOT_EQUAL) {
 
             RelationalOp relational_op;
 
@@ -906,12 +785,8 @@ static SemanticResult semantic_ast_expression_type(
                 return SEMANTIC_INTERNAL_ERROR;
             }
 
-            return semantic_check_relational(
-                relational_op,
-                left_type,
-                right_type,
-                result_type
-            );
+            return semantic_check_relational(relational_op, left_type,
+                                             right_type, result_type);
         }
 
         ArithmeticOp arithmetic_op;
@@ -937,12 +812,8 @@ static SemanticResult semantic_ast_expression_type(
             return SEMANTIC_INTERNAL_ERROR;
         }
 
-        return semantic_check_arithmetic(
-            arithmetic_op,
-            left_type,
-            right_type,
-            result_type
-        );
+        return semantic_check_arithmetic(arithmetic_op, left_type, right_type,
+                                         result_type);
     }
 
     case AST_CALL: {
@@ -950,22 +821,18 @@ static SemanticResult semantic_ast_expression_type(
         size_t argument_count = expression->as.call.count;
 
         if (name == NULL ||
-            (argument_count > 0 &&
-             expression->as.call.arguments == NULL)) {
+            (argument_count > 0 && expression->as.call.arguments == NULL)) {
             return SEMANTIC_INTERNAL_ERROR;
         }
 
         DataType *argument_types = NULL;
 
         if (argument_count > 0) {
-            if (argument_count >
-                SIZE_MAX / sizeof *argument_types) {
+            if (argument_count > SIZE_MAX / sizeof *argument_types) {
                 return SEMANTIC_INTERNAL_ERROR;
             }
 
-            argument_types = malloc(
-                argument_count * sizeof *argument_types
-            );
+            argument_types = malloc(argument_count * sizeof *argument_types);
 
             if (argument_types == NULL) {
                 return SEMANTIC_INTERNAL_ERROR;
@@ -974,35 +841,25 @@ static SemanticResult semantic_ast_expression_type(
 
         SemanticResult result = SEMANTIC_OK;
 
-        /* Nejdrive zjisti typy vsech argumentu. */
+        /* Nejdříve zjistí typy všech argumentů. */
         for (size_t i = 0; i < argument_count; ++i) {
             result = semantic_ast_expression_type(
-                expression->as.call.arguments[i],
-                scope,
-                &argument_types[i]
-            );
+                expression->as.call.arguments[i], scope, &argument_types[i]);
 
             if (result != SEMANTIC_OK) {
                 break;
             }
         }
 
-        /* Overi signaturu a ziska navratovy typ funkce. */
+        /* Ověří signaturu a získá návratový typ funkce. */
         if (result == SEMANTIC_OK) {
-            result = semantic_check_function_call(
-                scope,
-                name,
-                argument_types,
-                argument_count
-            );
+            result = semantic_check_function_call(scope, name, argument_types,
+                                                  argument_count);
         }
 
         if (result == SEMANTIC_OK) {
-            result = semantic_get_function_return_type(
-                scope,
-                name,
-                result_type
-            );
+            result =
+                semantic_get_function_return_type(scope, name, result_type);
         }
 
         free(argument_types);
@@ -1014,10 +871,9 @@ static SemanticResult semantic_ast_expression_type(
     }
 }
 
-/* Zkontroluje deklaraci promenne nebo prirazeni z AST. */
-static SemanticResult semantic_ast_check_variable_statement(
-    const AstNode *statement,
-    Scope *scope)
+/* Zkontroluje deklaraci proměnné nebo přiřazení z AST. */
+static SemanticResult
+semantic_ast_check_variable_statement(const AstNode *statement, Scope *scope)
 {
     if (statement == NULL || scope == NULL) {
         return SEMANTIC_INTERNAL_ERROR;
@@ -1033,22 +889,16 @@ static SemanticResult semantic_ast_check_variable_statement(
         DataType value_type = TYPE_UNKNOWN;
 
         SemanticResult result = semantic_ast_expression_type(
-            statement->as.var_decl.initializer,
-            scope,
-            &value_type
-        );
+            statement->as.var_decl.initializer, scope, &value_type);
 
         if (result != SEMANTIC_OK) {
             return result;
         }
 
-        return semantic_declare_variable(
-            scope,
-            statement->as.var_decl.name,
-            statement->as.var_decl.declared_type,
-            value_type,
-            statement->as.var_decl.is_mutable
-        );
+        return semantic_declare_variable(scope, statement->as.var_decl.name,
+                                         statement->as.var_decl.declared_type,
+                                         value_type,
+                                         statement->as.var_decl.is_mutable);
     }
 
     case AST_ASSIGNMENT: {
@@ -1060,20 +910,14 @@ static SemanticResult semantic_ast_check_variable_statement(
         DataType value_type = TYPE_UNKNOWN;
 
         SemanticResult result = semantic_ast_expression_type(
-            statement->as.assignment.value,
-            scope,
-            &value_type
-        );
+            statement->as.assignment.value, scope, &value_type);
 
         if (result != SEMANTIC_OK) {
             return result;
         }
 
-        return semantic_check_assignment(
-            scope,
-            statement->as.assignment.name,
-            value_type
-        );
+        return semantic_check_assignment(scope, statement->as.assignment.name,
+                                         value_type);
     }
 
     default:
@@ -1081,21 +925,24 @@ static SemanticResult semantic_ast_check_variable_statement(
     }
 }
 
-/* Projde prikazy bloku a zkontroluje je v odpovidajicim scope. */
-static SemanticResult semantic_ast_check_block(
-    const AstNode *block,
-    Scope *parent_scope,
-    DataType function_return_type,
-    bool create_new_scope,
-    DataType *block_result_type)
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav mi semantic_ast_check_block, ať správně řeší scope vnořených bloků a
+ * kontroluje obě větve if i tělo while
+ */
+
+/* Projde příkazy bloku a zkontroluje je v odpovídajícím rozsahu platnosti. */
+static SemanticResult semantic_ast_check_block(const AstNode *block,
+                                               Scope *parent_scope,
+                                               DataType function_return_type,
+                                               bool create_new_scope,
+                                               DataType *block_result_type)
 {
-    if (block == NULL || parent_scope == NULL ||
-        block->kind != AST_BLOCK) {
+    if (block == NULL || parent_scope == NULL || block->kind != AST_BLOCK) {
         return SEMANTIC_INTERNAL_ERROR;
     }
 
-    if (block->as.block.count > 0 &&
-        block->as.block.statements == NULL) {
+    if (block->as.block.count > 0 && block->as.block.statements == NULL) {
         return SEMANTIC_INTERNAL_ERROR;
     }
 
@@ -1105,7 +952,7 @@ static SemanticResult semantic_ast_check_block(
 
     Scope *block_scope = parent_scope;
 
-    /* Vnorene bloky maji vlastni scope. */
+    /* Vnořené bloky mají vlastní rozsah platnosti. */
     if (create_new_scope) {
         block_scope = scope_create(parent_scope);
 
@@ -1117,8 +964,7 @@ static SemanticResult semantic_ast_check_block(
     SemanticResult result = SEMANTIC_OK;
 
     for (size_t i = 0; i < block->as.block.count; ++i) {
-        const AstNode *statement =
-            block->as.block.statements[i];
+        const AstNode *statement = block->as.block.statements[i];
 
         if (statement == NULL) {
             result = SEMANTIC_INTERNAL_ERROR;
@@ -1132,18 +978,14 @@ static SemanticResult semantic_ast_check_block(
         switch (statement->kind) {
         case AST_VAR_DECL:
         case AST_ASSIGNMENT:
-            result = semantic_ast_check_variable_statement(
-                statement,
-                block_scope
-            );
+            result =
+                semantic_ast_check_variable_statement(statement, block_scope);
             break;
 
         case AST_IF: {
-            const AstNode *condition =
-                statement->as.if_stmt.condition;
+            const AstNode *condition = statement->as.if_stmt.condition;
 
-            if (condition == NULL ||
-                statement->as.if_stmt.then_block == NULL ||
+            if (condition == NULL || statement->as.if_stmt.then_block == NULL ||
                 statement->as.if_stmt.else_block == NULL) {
                 result = SEMANTIC_INTERNAL_ERROR;
                 break;
@@ -1151,11 +993,8 @@ static SemanticResult semantic_ast_check_block(
 
             DataType condition_type = TYPE_UNKNOWN;
 
-            result = semantic_ast_expression_type(
-                condition,
-                block_scope,
-                &condition_type
-            );
+            result = semantic_ast_expression_type(condition, block_scope,
+                                                  &condition_type);
 
             if (result != SEMANTIC_OK) {
                 break;
@@ -1170,47 +1009,37 @@ static SemanticResult semantic_ast_check_block(
                  condition->as.binary.op == AST_OP_EQUAL ||
                  condition->as.binary.op == AST_OP_NOT_EQUAL);
 
-            result = semantic_check_condition(
-                condition_type,
-                is_relational
-            );
+            result = semantic_check_condition(condition_type, is_relational);
 
             if (result != SEMANTIC_OK) {
                 break;
             }
 
-            /* Overi obe vetve if a jejich vysledne typy. */
+            /* Ověří obě větve if a jejich výsledné typy. */
             DataType then_type = TYPE_UNKNOWN;
             DataType else_type = TYPE_UNKNOWN;
 
             result = semantic_ast_check_block(
-                statement->as.if_stmt.then_block,
-                block_scope,
-                function_return_type,
-                true,
-                block_result_type != NULL ? &then_type : NULL
-            );
+                statement->as.if_stmt.then_block, block_scope,
+                function_return_type, true,
+                block_result_type != NULL ? &then_type : NULL);
 
             if (result != SEMANTIC_OK) {
                 break;
             }
 
             result = semantic_ast_check_block(
-                statement->as.if_stmt.else_block,
-                block_scope,
-                function_return_type,
-                true,
-                block_result_type != NULL ? &else_type : NULL
-            );
+                statement->as.if_stmt.else_block, block_scope,
+                function_return_type, true,
+                block_result_type != NULL ? &else_type : NULL);
 
             if (result != SEMANTIC_OK) {
                 break;
             }
 
-            /* Preda informaci o vysledku vnorenych vetvi. */
+            /* Předá informaci o výsledku vnořených větví. */
             if (block_result_type != NULL) {
-                if (then_type == TYPE_UNIT &&
-                    else_type == TYPE_UNIT) {
+                if (then_type == TYPE_UNIT && else_type == TYPE_UNIT) {
                     *block_result_type = TYPE_UNIT;
                 } else {
                     *block_result_type = TYPE_UNKNOWN;
@@ -1221,22 +1050,17 @@ static SemanticResult semantic_ast_check_block(
         }
 
         case AST_WHILE: {
-            const AstNode *condition =
-                statement->as.while_stmt.condition;
+            const AstNode *condition = statement->as.while_stmt.condition;
 
-            if (condition == NULL ||
-                statement->as.while_stmt.body == NULL) {
+            if (condition == NULL || statement->as.while_stmt.body == NULL) {
                 result = SEMANTIC_INTERNAL_ERROR;
                 break;
             }
 
             DataType condition_type = TYPE_UNKNOWN;
 
-            result = semantic_ast_expression_type(
-                condition,
-                block_scope,
-                &condition_type
-            );
+            result = semantic_ast_expression_type(condition, block_scope,
+                                                  &condition_type);
 
             if (result != SEMANTIC_OK) {
                 break;
@@ -1251,22 +1075,15 @@ static SemanticResult semantic_ast_check_block(
                  condition->as.binary.op == AST_OP_EQUAL ||
                  condition->as.binary.op == AST_OP_NOT_EQUAL);
 
-            result = semantic_check_condition(
-                condition_type,
-                is_relational
-            );
+            result = semantic_check_condition(condition_type, is_relational);
 
             if (result != SEMANTIC_OK) {
                 break;
             }
 
-            result = semantic_ast_check_block(
-                statement->as.while_stmt.body,
-                block_scope,
-                function_return_type,
-                true,
-                NULL
-            );
+            result = semantic_ast_check_block(statement->as.while_stmt.body,
+                                              block_scope, function_return_type,
+                                              true, NULL);
 
             break;
         }
@@ -1281,19 +1098,14 @@ static SemanticResult semantic_ast_check_block(
         case AST_BINARY: {
             DataType expression_type = TYPE_UNKNOWN;
 
-            result = semantic_ast_expression_type(
-                statement,
-                block_scope,
-                &expression_type
-            );
+            result = semantic_ast_expression_type(statement, block_scope,
+                                                  &expression_type);
 
-            if (result == SEMANTIC_OK &&
-                expression_type == TYPE_BOOLEAN) {
+            if (result == SEMANTIC_OK && expression_type == TYPE_BOOLEAN) {
                 result = SEMANTIC_TYPE_ERROR;
             }
 
-            if (result == SEMANTIC_OK &&
-                block_result_type != NULL) {
+            if (result == SEMANTIC_OK && block_result_type != NULL) {
                 *block_result_type = expression_type;
             }
 
@@ -1301,8 +1113,7 @@ static SemanticResult semantic_ast_check_block(
         }
 
         case AST_RETURN: {
-            const AstNode *return_value =
-                statement->as.return_stmt.value;
+            const AstNode *return_value = statement->as.return_stmt.value;
 
             if (function_return_type == TYPE_UNKNOWN) {
                 result = SEMANTIC_TYPE_ERROR;
@@ -1313,22 +1124,16 @@ static SemanticResult semantic_ast_check_block(
             DataType value_type = TYPE_UNIT;
 
             if (has_value) {
-                result = semantic_ast_expression_type(
-                    return_value,
-                    block_scope,
-                    &value_type
-                );
+                result = semantic_ast_expression_type(return_value, block_scope,
+                                                      &value_type);
 
                 if (result != SEMANTIC_OK) {
                     break;
                 }
             }
 
-            result = semantic_check_return(
-                function_return_type,
-                value_type,
-                has_value
-            );
+            result = semantic_check_return(function_return_type, value_type,
+                                           has_value);
 
             break;
         }
@@ -1350,7 +1155,7 @@ static SemanticResult semantic_ast_check_block(
     return result;
 }
 
-/* Zjisti, zda AST obsahuje explicitni prikaz return. */
+/* Zjistí, zda AST obsahuje explicitní příkaz return. */
 static bool semantic_ast_contains_return(const AstNode *node)
 {
     if (node == NULL) {
@@ -1362,14 +1167,12 @@ static bool semantic_ast_contains_return(const AstNode *node)
         return true;
 
     case AST_BLOCK:
-        if (node->as.block.count > 0 &&
-            node->as.block.statements == NULL) {
+        if (node->as.block.count > 0 && node->as.block.statements == NULL) {
             return false;
         }
 
         for (size_t i = 0; i < node->as.block.count; ++i) {
-            if (semantic_ast_contains_return(
-                    node->as.block.statements[i])) {
+            if (semantic_ast_contains_return(node->as.block.statements[i])) {
                 return true;
             }
         }
@@ -1377,24 +1180,23 @@ static bool semantic_ast_contains_return(const AstNode *node)
         return false;
 
     case AST_IF:
-        return semantic_ast_contains_return(
-                   node->as.if_stmt.then_block
-               ) ||
-               semantic_ast_contains_return(
-                   node->as.if_stmt.else_block
-               );
+        return semantic_ast_contains_return(node->as.if_stmt.then_block) ||
+               semantic_ast_contains_return(node->as.if_stmt.else_block);
 
     case AST_WHILE:
-        return semantic_ast_contains_return(
-            node->as.while_stmt.body
-        );
+        return semantic_ast_contains_return(node->as.while_stmt.body);
 
     default:
         return false;
     }
 }
 
-/* Zjisti, zda vsechny mozne cesty zarucene konci prikazem return. */
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav semantic_ast_guarantees_return, ať kontroluje zaručený return v obou
+ * větvích if i ve vnořených blocích
+ */
+/* Zjistí, zda všechny možné cesty zaručeně končí příkazem return. */
 static bool semantic_ast_guarantees_return(const AstNode *node)
 {
     if (node == NULL) {
@@ -1411,22 +1213,16 @@ static bool semantic_ast_guarantees_return(const AstNode *node)
             return false;
         }
 
-        return semantic_ast_guarantees_return(
-                   node->as.if_stmt.then_block
-               ) &&
-               semantic_ast_guarantees_return(
-                   node->as.if_stmt.else_block
-               );
+        return semantic_ast_guarantees_return(node->as.if_stmt.then_block) &&
+               semantic_ast_guarantees_return(node->as.if_stmt.else_block);
 
     case AST_BLOCK:
-        if (node->as.block.count > 0 &&
-            node->as.block.statements == NULL) {
+        if (node->as.block.count > 0 && node->as.block.statements == NULL) {
             return false;
         }
 
         for (size_t i = 0; i < node->as.block.count; ++i) {
-            if (semantic_ast_guarantees_return(
-                    node->as.block.statements[i])) {
+            if (semantic_ast_guarantees_return(node->as.block.statements[i])) {
                 return true;
             }
         }
@@ -1438,26 +1234,29 @@ static bool semantic_ast_guarantees_return(const AstNode *node)
     }
 }
 
-/* Zkontroluje telo funkce a kompatibilitu navratoveho typu. */
-static SemanticResult semantic_ast_check_function(
-    const AstNode *function,
-    Scope *global_scope)
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * oprav mi návratové typy v semantic_ast_check_function, zohledni explicitní
+ * return, poslední výraz a kompatibilitu typů
+ */
+
+/* Zkontroluje tělo funkce a kompatibilitu návratového typu. */
+static SemanticResult semantic_ast_check_function(const AstNode *function,
+                                                  Scope *global_scope)
 {
     if (function == NULL || global_scope == NULL ||
-        function->kind != AST_FUNCTION ||
-        function->as.function.name == NULL ||
+        function->kind != AST_FUNCTION || function->as.function.name == NULL ||
         function->as.function.body == NULL) {
         return SEMANTIC_INTERNAL_ERROR;
     }
 
     DataType return_type = function->as.function.return_type;
 
-    /* Funkce s explicitnim return vyzaduje navratovy typ. */
+    /* Funkce s explicitním return vyžaduje návratový typ. */
     bool contains_return =
         semantic_ast_contains_return(function->as.function.body);
 
-    if (contains_return &&
-        !function->as.function.has_explicit_return_type) {
+    if (contains_return && !function->as.function.has_explicit_return_type) {
         return SEMANTIC_TYPE_ERROR;
     }
 
@@ -1468,10 +1267,8 @@ static SemanticResult semantic_ast_check_function(
     }
 
     SemanticResult result = semantic_register_parameters(
-        function_scope,
-        function->as.function.params,
-        function->as.function.param_count
-    );
+        function_scope, function->as.function.params,
+        function->as.function.param_count);
 
     if (result == SEMANTIC_OK) {
         const AstNode *body = function->as.function.body;
@@ -1479,103 +1276,89 @@ static SemanticResult semantic_ast_check_function(
         if (body->kind == AST_BLOCK) {
             DataType block_type = TYPE_UNKNOWN;
 
-            /* Telo funkce sdili scope se svymi parametry. */
-            result = semantic_ast_check_block(
-                body,
-                function_scope,
-                return_type,
-                false,
-                &block_type
-            );
+            /* Tělo funkce sdílí rozsah platnosti se svými parametry. */
+            result = semantic_ast_check_block(body, function_scope, return_type,
+                                              false, &block_type);
 
             if (result == SEMANTIC_OK) {
-                bool guarantees_return =
-                    semantic_ast_guarantees_return(body);
+                bool guarantees_return = semantic_ast_guarantees_return(body);
 
-                /* Overi posledni if u funkce s odvozovanym typem. */
+                /* Ověří poslední if u funkce s odvozovaným typem. */
                 if (!function->as.function.has_explicit_return_type &&
                     body->as.block.count > 0) {
 
                     const AstNode *last =
-                        body->as.block.statements[
-                            body->as.block.count - 1
-                        ];
+                        body->as.block.statements[body->as.block.count - 1];
 
-                    if (last != NULL &&
-                        last->kind == AST_IF &&
+                    if (last != NULL && last->kind == AST_IF &&
                         block_type != TYPE_UNIT) {
                         result = SEMANTIC_TYPE_ERROR;
                     }
                 }
 
-                /* Odvodi navratovy typ z posledniho prikazu bloku. */
+                /* Odvodí návratový typ z posledního příkazu bloku. */
                 if (result == SEMANTIC_OK &&
                     !function->as.function.has_explicit_return_type) {
 
                     result = semantic_set_function_return_type(
-                        global_scope,
-                        function->as.function.name,
-                        block_type
-                    );
+                        global_scope, function->as.function.name, block_type);
 
                     if (result == SEMANTIC_OK) {
                         return_type = block_type;
                     }
                 }
 
-                if (result == SEMANTIC_OK &&
-                    !guarantees_return &&
+                if (result == SEMANTIC_OK && !guarantees_return &&
                     return_type != TYPE_UNIT &&
-                    !semantic_types_compatible(
-                        return_type,
-                        block_type
-                    )) {
+                    !semantic_types_compatible(return_type, block_type)) {
                     result = SEMANTIC_TYPE_ERROR;
                 }
             }
         } else {
             DataType body_type = TYPE_UNKNOWN;
 
-            result = semantic_ast_expression_type(
-                body,
-                function_scope,
-                &body_type
-            );
+            result =
+                semantic_ast_expression_type(body, function_scope, &body_type);
 
-            /* Odvodi navratovy typ z jednoducheho vyrazu. */
+            /* Odvodí návratový typ z jednoduchého výrazu. */
             if (result == SEMANTIC_OK &&
                 !function->as.function.has_explicit_return_type) {
 
                 result = semantic_set_function_return_type(
-                    global_scope,
-                    function->as.function.name,
-                    body_type
-                );
+                    global_scope, function->as.function.name, body_type);
 
                 if (result == SEMANTIC_OK) {
                     return_type = body_type;
                 }
             }
 
-            if (result == SEMANTIC_OK &&
-                return_type != TYPE_UNIT &&
-                !semantic_types_compatible(
-                    return_type,
-                    body_type
-                )) {
+            if (result == SEMANTIC_OK && return_type != TYPE_UNIT &&
+                !semantic_types_compatible(return_type, body_type)) {
                 result = SEMANTIC_TYPE_ERROR;
             }
         }
+    }
+
+    /* AI (ChatGPT): prompt "ok" – pokracovani kontroly syntaxe a semantiky podle IFJ26.*/
+
+    /* Odvozeny typ vstupni funkce musi byt Unit (sekce 2 a 2.3). */
+    if (result == SEMANTIC_OK && function->as.function.is_main &&
+        return_type != TYPE_UNIT) {
+        result = SEMANTIC_TYPE_ERROR;
     }
 
     scope_free(function_scope);
     return result;
 }
 
-/* Zjisti, zda AST obsahuje volani zadane funkce. */
-static bool semantic_ast_calls_function(
-    const AstNode *node,
-    const char *name)
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * zkontroluj a oprav hledání volání funkce v AST i ve vnořených výrazech,
+ * podmínkách a cyklech
+ */
+
+/* Zjistí, zda AST obsahuje volání zadané funkce. */
+static bool semantic_ast_calls_function(const AstNode *node, const char *name)
 {
     if (node == NULL || name == NULL) {
         return false;
@@ -1589,9 +1372,7 @@ static bool semantic_ast_calls_function(
         }
 
         for (size_t i = 0; i < node->as.call.count; ++i) {
-            if (semantic_ast_calls_function(
-                    node->as.call.arguments[i],
-                    name)) {
+            if (semantic_ast_calls_function(node->as.call.arguments[i], name)) {
                 return true;
             }
         }
@@ -1600,9 +1381,8 @@ static bool semantic_ast_calls_function(
 
     case AST_BLOCK:
         for (size_t i = 0; i < node->as.block.count; ++i) {
-            if (semantic_ast_calls_function(
-                    node->as.block.statements[i],
-                    name)) {
+            if (semantic_ast_calls_function(node->as.block.statements[i],
+                                            name)) {
                 return true;
             }
         }
@@ -1610,87 +1390,56 @@ static bool semantic_ast_calls_function(
         return false;
 
     case AST_UNARY:
-        return semantic_ast_calls_function(
-            node->as.unary.operand,
-            name
-        );
+        return semantic_ast_calls_function(node->as.unary.operand, name);
 
     case AST_BINARY:
-        return semantic_ast_calls_function(
-                   node->as.binary.left,
-                   name
-               ) ||
-               semantic_ast_calls_function(
-                   node->as.binary.right,
-                   name
-               );
+        return semantic_ast_calls_function(node->as.binary.left, name) ||
+               semantic_ast_calls_function(node->as.binary.right, name);
 
     case AST_VAR_DECL:
-        return semantic_ast_calls_function(
-            node->as.var_decl.initializer,
-            name
-        );
+        return semantic_ast_calls_function(node->as.var_decl.initializer, name);
 
     case AST_ASSIGNMENT:
-        return semantic_ast_calls_function(
-            node->as.assignment.value,
-            name
-        );
+        return semantic_ast_calls_function(node->as.assignment.value, name);
 
     case AST_IF:
-        return semantic_ast_calls_function(
-                   node->as.if_stmt.condition,
-                   name
-               ) ||
-               semantic_ast_calls_function(
-                   node->as.if_stmt.then_block,
-                   name
-               ) ||
-               semantic_ast_calls_function(
-                   node->as.if_stmt.else_block,
-                   name
-               );
+        return semantic_ast_calls_function(node->as.if_stmt.condition, name) ||
+               semantic_ast_calls_function(node->as.if_stmt.then_block, name) ||
+               semantic_ast_calls_function(node->as.if_stmt.else_block, name);
 
     case AST_WHILE:
-        return semantic_ast_calls_function(
-                   node->as.while_stmt.condition,
-                   name
-               ) ||
-               semantic_ast_calls_function(
-                   node->as.while_stmt.body,
-                   name
-               );
+        return semantic_ast_calls_function(node->as.while_stmt.condition,
+                                           name) ||
+               semantic_ast_calls_function(node->as.while_stmt.body, name);
 
     case AST_RETURN:
-        return semantic_ast_calls_function(
-            node->as.return_stmt.value,
-            name
-        );
+        return semantic_ast_calls_function(node->as.return_stmt.value, name);
 
     default:
         return false;
     }
 }
 
-/* Zjisti, zda cesta volani vede zpet k puvodni funkci. */
-static bool semantic_ast_reaches_function(
-    const AstNode *program,
-    size_t current,
-    size_t target,
-    bool *visited)
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav mi detekci nepřímé rekurze, použij visited, ať se stejné funkce
+ * neprocházejí znovu
+ */
+
+/* Zjistí, zda cesta volání vede zpět k původní funkci. */
+static bool semantic_ast_reaches_function(const AstNode *program,
+                                          size_t current, size_t target,
+                                          bool *visited)
 {
     visited[current] = true;
 
-    const AstNode *function =
-        program->as.program.functions[current];
+    const AstNode *function = program->as.program.functions[current];
 
     for (size_t i = 0; i < program->as.program.count; ++i) {
-        const AstNode *called =
-            program->as.program.functions[i];
+        const AstNode *called = program->as.program.functions[i];
 
-        if (!semantic_ast_calls_function(
-                function->as.function.body,
-                called->as.function.name)) {
+        if (!semantic_ast_calls_function(function->as.function.body,
+                                         called->as.function.name)) {
             continue;
         }
 
@@ -1699,11 +1448,7 @@ static bool semantic_ast_reaches_function(
         }
 
         if (!visited[i] &&
-            semantic_ast_reaches_function(
-                program,
-                i,
-                target,
-                visited)) {
+            semantic_ast_reaches_function(program, i, target, visited)) {
             return true;
         }
     }
@@ -1711,15 +1456,19 @@ static bool semantic_ast_reaches_function(
     return false;
 }
 
-/* Overi rekurzi funkci s odvozovanym navratovym typem. */
-static SemanticResult semantic_ast_check_recursion(
-    const AstNode *program)
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * oprav kontrolu rekurze, přímá ani nepřímá rekurze nesmí projít bez
+ * explicitního návratového typu
+ */
+
+/* Ověří rekurzi funkcí s odvozovaným návratovým typem. */
+static SemanticResult semantic_ast_check_recursion(const AstNode *program)
 {
     size_t count = program->as.program.count;
 
     for (size_t i = 0; i < count; ++i) {
-        const AstNode *function =
-            program->as.program.functions[i];
+        const AstNode *function = program->as.program.functions[i];
 
         if (function->as.function.has_explicit_return_type) {
             continue;
@@ -1731,12 +1480,7 @@ static SemanticResult semantic_ast_check_recursion(
             return SEMANTIC_INTERNAL_ERROR;
         }
 
-        bool recursive = semantic_ast_reaches_function(
-            program,
-            i,
-            i,
-            visited
-        );
+        bool recursive = semantic_ast_reaches_function(program, i, i, visited);
 
         free(visited);
 
@@ -1748,11 +1492,16 @@ static SemanticResult semantic_ast_check_recursion(
     return SEMANTIC_OK;
 }
 
-/* Provede semantickou analyzu celeho programu reprezentovaneho AST. */
-SemanticResult semantic_analyze_program(const AstNode *program)
+/*
+ * AI (ChatGPT) – rekonstruovaný prompt:
+ * uprav odvozování návratových typů, ať nezáleží na pořadí funkcí a skončí to,
+ * když už nejde odvodit další typ
+ */
+
+/* Provede sémantickou analýzu celého programu reprezentovaného AST. */
+SemanticResult semantic_analyze_program(AstNode *program)
 {
-    if (program == NULL ||
-        program->kind != AST_PROGRAM) {
+    if (program == NULL || program->kind != AST_PROGRAM) {
         return SEMANTIC_INTERNAL_ERROR;
     }
 
@@ -1767,29 +1516,24 @@ SemanticResult semantic_analyze_program(const AstNode *program)
         return SEMANTIC_INTERNAL_ERROR;
     }
 
-    /* Nejdrive zaregistruje vsechny dostupne funkce. */
-    SemanticResult result =
-        semantic_register_builtins(global_scope);
+    /* Nejdříve zaregistruje všechny dostupné funkce. */
+    SemanticResult result = semantic_register_builtins(global_scope);
 
     if (result == SEMANTIC_OK) {
-        result = semantic_register_ast_functions(
-            program,
-            global_scope
-        );
+        result = semantic_register_ast_functions(program, global_scope);
     }
 
-    /* Overi rekurzi pred odvozovanim navratovych typu. */
+    /* Ověří rekurzi před odvozováním návratových typů. */
     if (result == SEMANTIC_OK) {
         result = semantic_ast_check_recursion(program);
     }
 
-    /* Odvodi navratove typy nezavisle na poradi funkci. */
+    /* Odvodí návratové typy nezávisle na pořadí funkcí. */
     if (result == SEMANTIC_OK) {
         size_t remaining = 0;
 
         for (size_t i = 0; i < program->as.program.count; ++i) {
-            const AstNode *function =
-                program->as.program.functions[i];
+            const AstNode *function = program->as.program.functions[i];
 
             if (!function->as.function.has_explicit_return_type) {
                 remaining++;
@@ -1800,17 +1544,14 @@ SemanticResult semantic_analyze_program(const AstNode *program)
             bool progress = false;
 
             for (size_t i = 0; i < program->as.program.count; ++i) {
-                const AstNode *function =
-                    program->as.program.functions[i];
+                const AstNode *function = program->as.program.functions[i];
 
                 if (function->as.function.has_explicit_return_type) {
                     continue;
                 }
 
-                AVLNode *symbol = scope_search(
-                    global_scope,
-                    function->as.function.name
-                );
+                AVLNode *symbol =
+                    scope_search(global_scope, function->as.function.name);
 
                 if (symbol == NULL) {
                     result = SEMANTIC_INTERNAL_ERROR;
@@ -1821,10 +1562,8 @@ SemanticResult semantic_analyze_program(const AstNode *program)
                     continue;
                 }
 
-                SemanticResult check = semantic_ast_check_function(
-                    function,
-                    global_scope
-                );
+                SemanticResult check =
+                    semantic_ast_check_function(function, global_scope);
 
                 if (check == SEMANTIC_OK) {
                     remaining--;
@@ -1841,17 +1580,13 @@ SemanticResult semantic_analyze_program(const AstNode *program)
         }
     }
 
-    /* Potom zkontroluje funkce s explicitnim typem. */
+    /* Potom zkontroluje funkce s explicitním typem. */
     if (result == SEMANTIC_OK) {
         for (size_t i = 0; i < program->as.program.count; ++i) {
-            const AstNode *function =
-                program->as.program.functions[i];
+            const AstNode *function = program->as.program.functions[i];
 
             if (function->as.function.has_explicit_return_type) {
-                result = semantic_ast_check_function(
-                    function,
-                    global_scope
-                );
+                result = semantic_ast_check_function(function, global_scope);
 
                 if (result != SEMANTIC_OK) {
                     break;
@@ -1860,9 +1595,27 @@ SemanticResult semantic_analyze_program(const AstNode *program)
         }
     }
 
-    /* Prevede interni stav na verejnou semantickou chybu. */
+    /* Převede interní stav na veřejnou sémantickou chybu. */
     if (result == SEMANTIC_PENDING_TYPE) {
         result = SEMANTIC_TYPE_ERROR;
+    }
+
+    /* Propíše odvozené návratové typy do AST pro generátor. */
+    if (result == SEMANTIC_OK) {
+        for (size_t i = 0; i < program->as.program.count; ++i) {
+            AstNode *function = program->as.program.functions[i];
+            AVLNode *symbol =
+                scope_search(global_scope, function->as.function.name);
+
+            if (symbol == NULL || symbol->symbol.return_type == TYPE_UNKNOWN) {
+                result = SEMANTIC_INTERNAL_ERROR;
+                break;
+            }
+
+            if (!function->as.function.has_explicit_return_type) {
+                function->as.function.return_type = symbol->symbol.return_type;
+            }
+        }
     }
 
     scope_free(global_scope);

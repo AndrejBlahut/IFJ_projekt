@@ -4,6 +4,15 @@
  * Kontroluje aritmetické operace při rekurzi a vytváří
  * výsledný IFJcode26 pro následné spuštění v interpretu.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje generování rekurzivního volání funkce
+ * countdown. Testuje předávání argumentů, podmínky a návratové hodnoty.
+ * Kontroluje aritmetické operace při rekurzi a vytváří výsledný IFJcode26
+ * pro následné spuštění v interpretu. použij třeba generator_init,
+ * generator_emit_program, generator_destroy.
+ */
 #include "../generator.h"
 
 #include <stdio.h>
@@ -67,36 +76,19 @@ int main(void)
     AstNode final_return = {0};
     AstNode final_zero = {0};
 
-    AstNode *functions[] = {
-        &fn_countdown,
-        &fn_main
-    };
+    AstNode *functions[] = {&fn_countdown, &fn_main};
 
-    FunctionParam parameters[] = {
-        {"n", TYPE_INT}
-    };
+    FunctionParam parameters[] = {{"n", TYPE_INT}};
 
-    AstNode *main_arguments[] = {
-        &main_four
-    };
+    AstNode *main_arguments[] = {&main_four};
 
-    AstNode *recursive_arguments[] = {
-        &recursive_argument
-    };
+    AstNode *recursive_arguments[] = {&recursive_argument};
 
-    AstNode *main_statements[] = {
-        &main_result
-    };
+    AstNode *main_statements[] = {&main_result};
 
-    AstNode *if_statements[] = {
-        &previous_decl,
-        &return_previous
-    };
+    AstNode *if_statements[] = {&previous_decl, &return_previous};
 
-    AstNode *countdown_statements[] = {
-        &if_node,
-        &final_return
-    };
+    AstNode *countdown_statements[] = {&if_node, &final_return};
 
     Generator generator;
     FILE *temporary;
@@ -108,11 +100,9 @@ int main(void)
     const char *main_label;
     const char *main_end;
 
-    const char *write_instruction =
-        "WRITE LF@result\n";
+    const char *write_instruction = "WRITE LF@result\n";
 
-    const char *output_path =
-        "build/tests/generated_recursion.ifjcode26";
+    const char *output_path = "build/tests/generated_recursion.ifjcode26";
 
     /* Připraví vstupní hodnotu pro volání countdown(4). */
     main_four.kind = AST_INT;
@@ -210,8 +200,7 @@ int main(void)
 
     /* Sestaví tělo rekurzivní funkce countdown. */
     body_countdown.kind = AST_BLOCK;
-    body_countdown.as.block.statements =
-        countdown_statements;
+    body_countdown.as.block.statements = countdown_statements;
     body_countdown.as.block.count = 2;
 
     fn_countdown.kind = AST_FUNCTION;
@@ -230,121 +219,63 @@ int main(void)
     temporary = tmpfile();
     check(temporary != NULL, "tmpfile selhal");
 
-    check(
-        generator_init(&generator, temporary) == 0,
-        "generator_init selhal"
-    );
+    check(generator_init(&generator, temporary) == 0, "generator_init selhal");
 
-    check(
-        generator_emit_program(
-            &generator, &program) == 0,
-        "generator_emit_program selhal"
-    );
+    check(generator_emit_program(&generator, &program) == 0,
+          "generator_emit_program selhal");
 
     generator_destroy(&generator);
 
     /* Načte vygenerovaný program pro následnou kontrolu. */
-    check(
-        fflush(temporary) == 0,
-        "fflush selhal"
-    );
+    check(fflush(temporary) == 0, "fflush selhal");
 
-    check(
-        fseek(temporary, 0, SEEK_SET) == 0,
-        "fseek selhal"
-    );
+    check(fseek(temporary, 0, SEEK_SET) == 0, "fseek selhal");
 
-    length = fread(
-        buffer, 1, sizeof(buffer) - 1, temporary
-    );
+    length = fread(buffer, 1, sizeof(buffer) - 1, temporary);
 
-    check(
-        !ferror(temporary),
-        "chyba cteni"
-    );
+    check(!ferror(temporary), "chyba cteni");
 
-    check(
-        length < sizeof(buffer) - 1 ||
-        fgetc(temporary) == EOF,
-        "prilis dlouhy vystup"
-    );
+    check(length < sizeof(buffer) - 1 || fgetc(temporary) == EOF,
+          "prilis dlouhy vystup");
 
     buffer[length] = '\0';
 
-    check(
-        fclose(temporary) == 0,
-        "fclose selhal"
-    );
+    check(fclose(temporary) == 0, "fclose selhal");
 
     /* Ověří přítomnost instrukcí potřebných pro rekurzi. */
-    check(
-        strstr(buffer, "CALL %countdown\n") != NULL,
-        "chybi volani countdown"
-    );
+    check(strstr(buffer, "CALL %countdown\n") != NULL,
+          "chybi volani countdown");
 
-    check(
-        strstr(buffer, "SUB LF@") != NULL,
-        "chybi vypocet n - 1"
-    );
+    check(strstr(buffer, "SUB LF@") != NULL, "chybi vypocet n - 1");
 
-    check(
-        strstr(buffer, "ADD LF@") != NULL,
-        "chybi vypocet previous + 1"
-    );
+    check(strstr(buffer, "ADD LF@") != NULL, "chybi vypocet previous + 1");
 
     /*
      * Vloží instrukci WRITE před konec funkce main,
      * aby bylo možné ověřit výsledek v interpretu.
      */
-    main_label = strstr(
-        buffer, "LABEL %main\n"
-    );
+    main_label = strstr(buffer, "LABEL %main\n");
 
-    check(
-        main_label != NULL,
-        "chybi main"
-    );
+    check(main_label != NULL, "chybi main");
 
-    main_end = strstr(
-        main_label, "POPFRAME\nRETURN\n"
-    );
+    main_end = strstr(main_label, "POPFRAME\nRETURN\n");
 
-    check(
-        main_end != NULL,
-        "chybi konec main"
-    );
+    check(main_end != NULL, "chybi konec main");
 
     /* Uloží upravený program do souboru IFJcode26. */
     output_file = fopen(output_path, "wb");
 
-    check(
-        output_file != NULL,
-        "nelze vytvorit vystupni soubor"
-    );
+    check(output_file != NULL, "nelze vytvorit vystupni soubor");
 
-    check(
-        fwrite(
-            buffer, 1,
-            (size_t)(main_end - buffer),
-            output_file
-        ) == (size_t)(main_end - buffer),
-        "chyba zapisu programu"
-    );
+    check(fwrite(buffer, 1, (size_t)(main_end - buffer), output_file) ==
+              (size_t)(main_end - buffer),
+          "chyba zapisu programu");
 
-    check(
-        fputs(write_instruction, output_file) >= 0,
-        "chyba zapisu WRITE"
-    );
+    check(fputs(write_instruction, output_file) >= 0, "chyba zapisu WRITE");
 
-    check(
-        fputs(main_end, output_file) >= 0,
-        "chyba zapisu konce"
-    );
+    check(fputs(main_end, output_file) >= 0, "chyba zapisu konce");
 
-    check(
-        fclose(output_file) == 0,
-        "chyba uzavreni vystupu"
-    );
+    check(fclose(output_file) == 0, "chyba uzavreni vystupu");
 
     puts("test_generator_recursion_runtime: OK");
     puts("Vystup: build/tests/generated_recursion.ifjcode26");

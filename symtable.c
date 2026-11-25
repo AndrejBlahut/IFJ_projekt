@@ -1,8 +1,12 @@
+/*
+ * IFJ26 – tabulka symbolů implementovaná pomocí AVL stromu
+ * Autor: Filip Jeřábek (xjerabf00)
+ */
 #include "symtable.h"
 #include <stdlib.h>
 #include <string.h>
 
-/* Vytvori samostatnou kopii retezce. */
+/* Vytvoří samostatnou kopii řetězce. */
 static char *copy_string(const char *src)
 {
     if (src == NULL) {
@@ -20,7 +24,7 @@ static char *copy_string(const char *src)
     return copy;
 }
 
-/* Uvolni cely AVL strom vcetne ulozenych symbolu. */
+/* Uvolní celý AVL strom včetně uložených symbolů. */
 void avl_free(AVLNode *root)
 {
     if (root == NULL) {
@@ -30,9 +34,7 @@ void avl_free(AVLNode *root)
     avl_free(root->left);
     avl_free(root->right);
 
-    for (size_t i = 0;
-         i < root->symbol.param_count;
-         i++) {
+    for (size_t i = 0; i < root->symbol.param_count; i++) {
         free(root->symbol.params[i].name);
     }
 
@@ -41,22 +43,18 @@ void avl_free(AVLNode *root)
     free(root);
 }
 
-/* Vytvori novy uzel AVL stromu a zkopiruje jeho symbol. */
-AVLNode *avl_create_node(
-    const char *key,
-    const Symbol *symbol)
+/* Vytvoří nový uzel AVL stromu a zkopíruje jeho symbol. */
+AVLNode *avl_create_node(const char *key, const Symbol *symbol)
 {
     if (key == NULL || symbol == NULL) {
         return NULL;
     }
 
-    if (symbol->kind != SYMBOL_VARIABLE &&
-        symbol->kind != SYMBOL_FUNCTION) {
+    if (symbol->kind != SYMBOL_VARIABLE && symbol->kind != SYMBOL_FUNCTION) {
         return NULL;
     }
 
-    if (symbol->param_count > 0 &&
-        symbol->params == NULL) {
+    if (symbol->param_count > 0 && symbol->params == NULL) {
         return NULL;
     }
 
@@ -78,41 +76,34 @@ AVLNode *avl_create_node(
     node->symbol.is_mutable = symbol->is_mutable;
     node->symbol.return_type = symbol->return_type;
     node->symbol.is_main = symbol->is_main;
-    node->symbol.has_explicit_return_type =
-        symbol->has_explicit_return_type;
+    node->symbol.has_explicit_return_type = symbol->has_explicit_return_type;
 
-    /* Parametry funkce se kopiruji do vlastni pameti uzlu. */
+    /* Parametry funkce se kopírují do vlastní paměti uzlu. */
     if (symbol->param_count > 0) {
-        node->symbol.params = calloc(
-            symbol->param_count,
-            sizeof(FunctionParam)
-        );
+        node->symbol.params =
+            calloc(symbol->param_count, sizeof(FunctionParam));
 
         if (node->symbol.params == NULL) {
             avl_free(node);
             return NULL;
         }
 
-        /* Pocet se zvysuje postupne kvuli bezpecnemu uvolneni. */
-        for (size_t i = 0;
-             i < symbol->param_count;
-             i++) {
+        /* Počet se zvyšuje postupně kvůli bezpečnému uvolnění. */
+        for (size_t i = 0; i < symbol->param_count; i++) {
 
             if (symbol->params[i].name == NULL) {
                 avl_free(node);
                 return NULL;
             }
 
-            node->symbol.params[i].name =
-                copy_string(symbol->params[i].name);
+            node->symbol.params[i].name = copy_string(symbol->params[i].name);
 
             if (node->symbol.params[i].name == NULL) {
                 avl_free(node);
                 return NULL;
             }
 
-            node->symbol.params[i].type =
-                symbol->params[i].type;
+            node->symbol.params[i].type = symbol->params[i].type;
 
             node->symbol.param_count++;
         }
@@ -122,7 +113,7 @@ AVLNode *avl_create_node(
     return node;
 }
 
-/* Vyhleda symbol podle klice v AVL stromu. */
+/* Vyhledá symbol podle klíče v AVL stromu. */
 AVLNode *avl_search(AVLNode *root, const char *key)
 {
     if (key == NULL) {
@@ -146,40 +137,36 @@ AVLNode *avl_search(AVLNode *root, const char *key)
     return NULL;
 }
 
-/* Vrati vysku uzlu nebo nulu pro prazdny podstrom. */
+/* Vrátí výšku uzlu nebo nulu pro prázdný podstrom. */
 static int avl_height(const AVLNode *node)
 {
     return node == NULL ? 0 : node->height;
 }
 
-/* Vypocita faktor vyvazeni uzlu AVL stromu. */
+/* Vypočítá faktor vyvážení uzlu AVL stromu. */
 static int avl_balance(const AVLNode *node)
 {
     if (node == NULL) {
         return 0;
     }
 
-    return avl_height(node->left)
-         - avl_height(node->right);
+    return avl_height(node->left) - avl_height(node->right);
 }
 
-/* Vrati vetsi ze dvou celych cisel. */
+/* Vrátí větší ze dvou celých čísel. */
 static int max_int(int a, int b)
 {
     return a > b ? a : b;
 }
 
-/* Aktualizuje vysku uzlu podle jeho potomku. */
+/* Aktualizuje výšku uzlu podle jeho potomků. */
 static void avl_update_height(AVLNode *node)
 {
     if (node == NULL) {
         return;
     }
 
-    node->height = 1 + max_int(
-        avl_height(node->left),
-        avl_height(node->right)
-    );
+    node->height = 1 + max_int(avl_height(node->left), avl_height(node->right));
 }
 
 /* Provede pravou rotaci AVL stromu. */
@@ -212,10 +199,8 @@ static AVLNode *avl_rotate_left(AVLNode *x)
     return y;
 }
 
-/* Vlozi pripraveny uzel a podle potreby vyvazi AVL strom. */
-static AVLNode *avl_insert_node(
-    AVLNode *root,
-    AVLNode *new_node)
+/* Vloží připravený uzel a podle potřeby vyváží AVL strom. */
+static AVLNode *avl_insert_node(AVLNode *root, AVLNode *new_node)
 {
     if (root == NULL) {
         return new_node;
@@ -224,17 +209,11 @@ static AVLNode *avl_insert_node(
     int cmp = strcmp(new_node->key, root->key);
 
     if (cmp < 0) {
-        root->left = avl_insert_node(
-            root->left,
-            new_node
-        );
+        root->left = avl_insert_node(root->left, new_node);
     } else if (cmp > 0) {
-        root->right = avl_insert_node(
-            root->right,
-            new_node
-        );
+        root->right = avl_insert_node(root->right, new_node);
     } else {
-        /* Duplicity se kontroluji pred samotnym vlozenim. */
+        /* Duplicity se kontrolují před samotným vložením. */
         return root;
     }
 
@@ -242,21 +221,19 @@ static AVLNode *avl_insert_node(
 
     int balance = avl_balance(root);
 
-    /* Pripady LL a LR. */
+    /* Případy LL a LR. */
     if (balance > 1) {
         if (avl_balance(root->left) < 0) {
-            root->left =
-                avl_rotate_left(root->left);
+            root->left = avl_rotate_left(root->left);
         }
 
         return avl_rotate_right(root);
     }
 
-    /* Pripady RR a RL. */
+    /* Případy RR a RL. */
     if (balance < -1) {
         if (avl_balance(root->right) > 0) {
-            root->right =
-                avl_rotate_right(root->right);
+            root->right = avl_rotate_right(root->right);
         }
 
         return avl_rotate_left(root);
@@ -265,14 +242,11 @@ static AVLNode *avl_insert_node(
     return root;
 }
 
-/* Bezpecne vlozi symbol do AVL stromu a overi duplicity. */
-SymtableResult symtable_insert(
-    AVLNode **root,
-    const char *key,
-    const Symbol *symbol)
+/* Bezpečně vloží symbol do AVL stromu a ověří duplicity. */
+SymtableResult symtable_insert(AVLNode **root, const char *key,
+                               const Symbol *symbol)
 {
-    if (root == NULL || key == NULL ||
-        symbol == NULL) {
+    if (root == NULL || key == NULL || symbol == NULL) {
         return SYMTABLE_ERROR;
     }
 
@@ -280,8 +254,7 @@ SymtableResult symtable_insert(
         return SYMTABLE_DUPLICATE;
     }
 
-    AVLNode *new_node =
-        avl_create_node(key, symbol);
+    AVLNode *new_node = avl_create_node(key, symbol);
 
     if (new_node == NULL) {
         return SYMTABLE_ERROR;
@@ -292,7 +265,7 @@ SymtableResult symtable_insert(
     return SYMTABLE_OK;
 }
 
-/* Vytvori novy scope s odkazem na nadrazeny scope. */
+/* Vytvoří nový rozsah platnosti s odkazem na nadřazený rozsah platnosti. */
 Scope *scope_create(Scope *parent)
 {
     Scope *scope = malloc(sizeof(Scope));
@@ -307,7 +280,7 @@ Scope *scope_create(Scope *parent)
     return scope;
 }
 
-/* Vyhleda symbol v aktualnim a nadrazenych scope. */
+/* Vyhledá symbol v aktuálním a nadřazených rozsazích platnosti. */
 AVLNode *scope_search(Scope *scope, const char *key)
 {
     if (key == NULL) {
@@ -315,8 +288,7 @@ AVLNode *scope_search(Scope *scope, const char *key)
     }
 
     while (scope != NULL) {
-        AVLNode *found =
-            avl_search(scope->symbols, key);
+        AVLNode *found = avl_search(scope->symbols, key);
 
         if (found != NULL) {
             return found;
@@ -328,24 +300,17 @@ AVLNode *scope_search(Scope *scope, const char *key)
     return NULL;
 }
 
-/* Vlozi symbol pouze do aktualniho scope. */
-SymtableResult scope_insert(
-    Scope *scope,
-    const char *key,
-    const Symbol *symbol)
+/* Vloží symbol pouze do aktuálního rozsahu platnosti. */
+SymtableResult scope_insert(Scope *scope, const char *key, const Symbol *symbol)
 {
     if (scope == NULL) {
         return SYMTABLE_ERROR;
     }
 
-    return symtable_insert(
-        &scope->symbols,
-        key,
-        symbol
-    );
+    return symtable_insert(&scope->symbols, key, symbol);
 }
 
-/* Uvolni scope a vsechny jeho lokalni symboly. */
+/* Uvolní rozsah platnosti a všechny jeho lokální symboly. */
 void scope_free(Scope *scope)
 {
     if (scope == NULL) {
@@ -354,4 +319,43 @@ void scope_free(Scope *scope)
 
     avl_free(scope->symbols);
     free(scope);
+}
+
+/* Vyhledá symbol pouze v aktuálním rozsahu platnosti. */
+AVLNode *scope_search_local(Scope *scope, const char *key)
+{
+    if (scope == NULL || key == NULL) {
+        return NULL;
+    }
+
+    return avl_search(scope->symbols, key);
+}
+
+/* Spočítá funkce označené jako @main. */
+static size_t count_main_functions(const AVLNode *node)
+{
+    if (node == NULL) {
+        return 0;
+    }
+
+    size_t count = 0;
+
+    if (node->symbol.kind == SYMBOL_FUNCTION && node->symbol.is_main) {
+        count = 1;
+    }
+
+    count += count_main_functions(node->left);
+    count += count_main_functions(node->right);
+
+    return count;
+}
+
+/* Vrátí počet vstupních funkcí v daném rozsahu platnosti. */
+size_t scope_count_main_functions(const Scope *scope)
+{
+    if (scope == NULL) {
+        return 0;
+    }
+
+    return count_main_functions(scope->symbols);
 }

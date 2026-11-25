@@ -4,6 +4,15 @@
  * deklaraci celočíselné proměnné a přiřazení nové hodnoty.
  * Vygenerovaný IFJcode26 porovnává s očekávaným výstupem.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje generování celého programu z AST.
+ * Testuje odmítnutí neplatných vstupů, prázdnou funkci main, deklaraci
+ * celočíselné proměnné a přiřazení nové hodnoty. Vygenerovaný IFJcode26
+ * porovnává s očekávaným výstupem. použij třeba generator_init,
+ * generator_emit_program, generator_destroy.
+ */
 #include "../generator.h"
 #include "generator_test_common.h"
 
@@ -29,30 +38,25 @@ int main(void)
     invalid.kind = AST_BLOCK;
 
     /* Ověří odmítnutí neplatných vstupů a nesprávného kořene AST. */
-    generator_test_expect_failure(
-        generator_emit_program(NULL, &program),
-        "NULL generator byl prijat");
+    generator_test_expect_failure(generator_emit_program(NULL, &program),
+                                  "NULL generator byl prijat");
 
-    generator_test_expect_failure(
-        generator_emit_program(&generator, NULL),
-        "NULL AST bylo prijato");
+    generator_test_expect_failure(generator_emit_program(&generator, NULL),
+                                  "NULL AST bylo prijato");
 
-    generator_test_expect_failure(
-        generator_emit_program(&generator, &invalid),
-        "neplatny koren AST byl prijat");
+    generator_test_expect_failure(generator_emit_program(&generator, &invalid),
+                                  "neplatny koren AST byl prijat");
 
     program.as.program.count = 1;
     program.as.program.functions = NULL;
 
-    generator_test_expect_failure(
-        generator_emit_program(&generator, &program),
-        "neplatny seznam funkci byl prijat");
+    generator_test_expect_failure(generator_emit_program(&generator, &program),
+                                  "neplatny seznam funkci byl prijat");
 
     program.as.program.count = 0;
 
-    generator_test_expect_failure(
-        generator_emit_program(&generator, &program),
-        "neimplementovane generovani bylo prijato");
+    generator_test_expect_failure(generator_emit_program(&generator, &program),
+                                  "neimplementovane generovani bylo prijato");
 
     /* Neplatné vstupy nesmí způsobit zápis do výstupního souboru. */
     generator_test_expect_text(file, "");
@@ -65,15 +69,14 @@ int main(void)
 
     /* Ověří generování programu s prázdnou funkcí main. */
     {
-        static const char expected[] =
-            ".IFJcode26\n"
-            "CREATEFRAME\n"
-            "CALL %main\n"
-            "EXIT int@0\n"
-            "LABEL %main\n"
-            "PUSHFRAME\n"
-            "POPFRAME\n"
-            "RETURN\n";
+        static const char expected[] = ".IFJcode26\n"
+                                       "CREATEFRAME\n"
+                                       "CALL %main\n"
+                                       "EXIT int@0\n"
+                                       "LABEL %main\n"
+                                       "PUSHFRAME\n"
+                                       "POPFRAME\n"
+                                       "RETURN\n";
 
         AstNode main_function = {0};
         AstNode main_body = {0};
@@ -116,17 +119,16 @@ int main(void)
 
     /* Ověří deklaraci celočíselné proměnné s počáteční hodnotou. */
     {
-        static const char expected[] =
-            ".IFJcode26\n"
-            "CREATEFRAME\n"
-            "CALL %main\n"
-            "EXIT int@0\n"
-            "LABEL %main\n"
-            "PUSHFRAME\n"
-            "DEFVAR LF@a\n"
-            "MOVE LF@a int@42\n"
-            "POPFRAME\n"
-            "RETURN\n";
+        static const char expected[] = ".IFJcode26\n"
+                                       "CREATEFRAME\n"
+                                       "CALL %main\n"
+                                       "EXIT int@0\n"
+                                       "LABEL %main\n"
+                                       "PUSHFRAME\n"
+                                       "DEFVAR LF@a\n"
+                                       "MOVE LF@a int@42\n"
+                                       "POPFRAME\n"
+                                       "RETURN\n";
 
         AstNode value = {0};
         AstNode declaration = {0};
@@ -181,18 +183,17 @@ int main(void)
 
     /* Ověří změnu hodnoty již deklarované proměnné. */
     {
-        static const char expected[] =
-            ".IFJcode26\n"
-            "CREATEFRAME\n"
-            "CALL %main\n"
-            "EXIT int@0\n"
-            "LABEL %main\n"
-            "PUSHFRAME\n"
-            "DEFVAR LF@a\n"
-            "MOVE LF@a int@42\n"
-            "MOVE LF@a int@100\n"
-            "POPFRAME\n"
-            "RETURN\n";
+        static const char expected[] = ".IFJcode26\n"
+                                       "CREATEFRAME\n"
+                                       "CALL %main\n"
+                                       "EXIT int@0\n"
+                                       "LABEL %main\n"
+                                       "PUSHFRAME\n"
+                                       "DEFVAR LF@a\n"
+                                       "MOVE LF@a int@42\n"
+                                       "MOVE LF@a int@100\n"
+                                       "POPFRAME\n"
+                                       "RETURN\n";
 
         AstNode initial_value = {0};
         AstNode new_value = {0};

@@ -5,6 +5,15 @@
  * Kontroluje správné rozpoznání typové chyby při odvozování
  * návratového typu v rekurzivním volání.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Otestuj sémantickou analýzu v C: Ověřuje sémantickou kontrolu nepřímé
+ * rekurze mezi funkcemi. Testuje vzájemné volání dvou funkcí, z nichž jedna
+ * nemá explicitně uvedený návratový typ. Kontroluje správné rozpoznání
+ * typové chyby při odvozování návratového typu v rekurzivním volání. Použij
+ * např. semantic_analyze_program.
+ */
 #include "semantic.h"
 #include "ast.h"
 
@@ -15,20 +24,16 @@
  * Vytvoří funkci volající jinou funkci.
  * Umožňuje nastavit explicitní nebo odvozovaný návratový typ.
  */
-static AstNode *create_function(
-    const char *name,
-    const char *called_name,
-    bool explicit_type)
+static AstNode *create_function(const char *name, const char *called_name,
+                                bool explicit_type)
 {
     AstNode *function = ast_create(AST_FUNCTION, 1, 0);
     assert(function != NULL);
     assert(ast_set_name(function, name));
 
-    function->as.function.has_explicit_return_type =
-        explicit_type;
+    function->as.function.has_explicit_return_type = explicit_type;
 
-    function->as.function.return_type =
-        explicit_type ? TYPE_INT : TYPE_UNKNOWN;
+    function->as.function.return_type = explicit_type ? TYPE_INT : TYPE_UNKNOWN;
 
     AstNode *call = ast_create(AST_CALL, 1, 0);
     assert(call != NULL);
@@ -74,18 +79,10 @@ int main(void)
     assert(program != NULL);
 
     /* Připraví první funkci bez explicitního návratového typu. */
-    AstNode *first = create_function(
-        "prvni",
-        "druha",
-        false
-    );
+    AstNode *first = create_function("prvni", "druha", false);
 
     /* Připraví druhou funkci s návratovým typem Int. */
-    AstNode *second = create_function(
-        "druha",
-        "prvni",
-        true
-    );
+    AstNode *second = create_function("druha", "prvni", true);
 
     /* Přidá obě rekurzivní funkce a povinnou funkci main. */
     assert(ast_append(program, first));
@@ -97,11 +94,8 @@ int main(void)
 
     /* Při neočekávaném výsledku vypíše skutečný chybový kód. */
     if (result != SEMANTIC_TYPE_ERROR) {
-        fprintf(
-            stderr,
-            "Neprima rekurze vratila kod: %d (ocekavano 6)\n",
-            (int)result
-        );
+        fprintf(stderr, "Neprima rekurze vratila kod: %d (ocekavano 6)\n",
+                (int)result);
     }
 
     /* Ověří, že nepřímá rekurze vyvolala očekávanou typovou chybu. */

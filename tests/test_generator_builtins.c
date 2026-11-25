@@ -5,6 +5,16 @@
  * Kontroluje také rekurzi, cyklus while a jedinečnost názvů.
  * Umožňuje export programů pro spuštění v interpretu.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje generování vestavěných funkcí jazyka
+ * IFJcode26. Testuje strLength, toInt, chr, readInt, readDouble, ord, subStr
+ * a readLine včetně hraničních a neplatných vstupů. Kontroluje také rekurzi,
+ * cyklus while a jedinečnost názvů. Umožňuje export programů pro spuštění v
+ * interpretu. použij třeba generator_emit_header, generator_emit_defvar,
+ * generator_emit_createframe.
+ */
 #include "../generator.h"
 #include "generator_test_common.h"
 
@@ -491,14 +501,16 @@ static int emit_factorial_program(Generator *generator)
         generator_emit_defvar(generator, "LF", "result") != 0 ||
         generator_emit_defvar(generator, "LF", "next_n") != 0 ||
         generator_emit_defvar(generator, "LF", "recursive_result") != 0 ||
-        generator_emit_jumpifeq(generator, "factorial_base", "LF@n", "int@0") != 0 ||
+        generator_emit_jumpifeq(generator, "factorial_base", "LF@n", "int@0") !=
+            0 ||
         generator_emit_sub(generator, "LF@next_n", "LF@n", "int@1") != 0 ||
         generator_emit_createframe(generator) != 0 ||
         generator_emit_defvar(generator, "TF", "n") != 0 ||
         generator_emit_move(generator, "TF@n", "LF@next_n") != 0 ||
         generator_emit_call(generator, "factorial") != 0 ||
         generator_emit_pops(generator, "LF@recursive_result") != 0 ||
-        generator_emit_mul(generator, "LF@result", "LF@n", "LF@recursive_result") != 0 ||
+        generator_emit_mul(generator, "LF@result", "LF@n",
+                           "LF@recursive_result") != 0 ||
         generator_emit_jump(generator, "factorial_end") != 0 ||
         generator_emit_label(generator, "factorial_base") != 0 ||
         generator_emit_move(generator, "LF@result", "int@1") != 0 ||
@@ -518,12 +530,16 @@ static int export_factorial_program(const char *path)
     Generator generator;
     int result;
 
-    if (path == NULL || path[0] == '\0') return -1;
+    if (path == NULL || path[0] == '\0')
+        return -1;
     file = fopen(path, "w");
-    if (file == NULL) return -1;
+    if (file == NULL)
+        return -1;
     result = generator_init(&generator, file);
-    if (result == 0) result = emit_factorial_program(&generator);
-    if (fclose(file) != 0) result = -1;
+    if (result == 0)
+        result = emit_factorial_program(&generator);
+    if (fclose(file) != 0)
+        result = -1;
     return result;
 }
 
@@ -538,9 +554,10 @@ static int emit_while_program(Generator *generator)
         generator_emit_defvar(generator, "GF", "condition") != 0 ||
         generator_emit_move(generator, "GF@i", "int@0") != 0 ||
         generator_emit_while_begin(generator, start_label, sizeof(start_label),
-                                    end_label, sizeof(end_label)) != 0 ||
+                                   end_label, sizeof(end_label)) != 0 ||
         generator_emit_lt(generator, "GF@condition", "GF@i", "int@3") != 0 ||
-        generator_emit_while_condition(generator, "GF@condition", end_label) != 0 ||
+        generator_emit_while_condition(generator, "GF@condition", end_label) !=
+            0 ||
         generator_emit_write(generator, "GF@i") != 0 ||
         generator_emit_add(generator, "GF@i", "GF@i", "int@1") != 0 ||
         generator_emit_while_end(generator, start_label, end_label) != 0 ||
@@ -557,12 +574,16 @@ static int export_while_program(const char *path)
     Generator generator;
     int result;
 
-    if (path == NULL || path[0] == '\0') return -1;
+    if (path == NULL || path[0] == '\0')
+        return -1;
     file = fopen(path, "w");
-    if (file == NULL) return -1;
+    if (file == NULL)
+        return -1;
     result = generator_init(&generator, file);
-    if (result == 0) result = emit_while_program(&generator);
-    if (fclose(file) != 0) result = -1;
+    if (result == 0)
+        result = emit_while_program(&generator);
+    if (fclose(file) != 0)
+        result = -1;
     return result;
 }
 
@@ -586,40 +607,38 @@ int main(int argc, char **argv)
         "PUSHS LF@result\n"
         "POPFRAME\n"
         "RETURN\n";
-    static const char toint_program_expected[] =
-        ".IFJcode26\n"
-        "DEFVAR GF@result\n"
-        "CREATEFRAME\n"
-        "DEFVAR TF@arg0\n"
-        "MOVE TF@arg0 float@0x1.cp+1\n"
-        "CALL %builtin_toInt\n"
-        "POPS GF@result\n"
-        "WRITE GF@result\n"
-        "EXIT int@0\n"
-        "LABEL %builtin_toInt\n"
-        "PUSHFRAME\n"
-        "DEFVAR LF@result\n"
-        "FLOAT2INT LF@result LF@arg0\n"
-        "PUSHS LF@result\n"
-        "POPFRAME\n"
-        "RETURN\n";
-    static const char chr_program_expected[] =
-        ".IFJcode26\n"
-        "DEFVAR GF@result\n"
-        "CREATEFRAME\n"
-        "DEFVAR TF@arg0\n"
-        "MOVE TF@arg0 int@65\n"
-        "CALL %builtin_chr\n"
-        "POPS GF@result\n"
-        "WRITE GF@result\n"
-        "EXIT int@0\n"
-        "LABEL %builtin_chr\n"
-        "PUSHFRAME\n"
-        "DEFVAR LF@result\n"
-        "INT2CHAR LF@result LF@arg0\n"
-        "PUSHS LF@result\n"
-        "POPFRAME\n"
-        "RETURN\n";
+    static const char toint_program_expected[] = ".IFJcode26\n"
+                                                 "DEFVAR GF@result\n"
+                                                 "CREATEFRAME\n"
+                                                 "DEFVAR TF@arg0\n"
+                                                 "MOVE TF@arg0 float@0x1.cp+1\n"
+                                                 "CALL %builtin_toInt\n"
+                                                 "POPS GF@result\n"
+                                                 "WRITE GF@result\n"
+                                                 "EXIT int@0\n"
+                                                 "LABEL %builtin_toInt\n"
+                                                 "PUSHFRAME\n"
+                                                 "DEFVAR LF@result\n"
+                                                 "FLOAT2INT LF@result LF@arg0\n"
+                                                 "PUSHS LF@result\n"
+                                                 "POPFRAME\n"
+                                                 "RETURN\n";
+    static const char chr_program_expected[] = ".IFJcode26\n"
+                                               "DEFVAR GF@result\n"
+                                               "CREATEFRAME\n"
+                                               "DEFVAR TF@arg0\n"
+                                               "MOVE TF@arg0 int@65\n"
+                                               "CALL %builtin_chr\n"
+                                               "POPS GF@result\n"
+                                               "WRITE GF@result\n"
+                                               "EXIT int@0\n"
+                                               "LABEL %builtin_chr\n"
+                                               "PUSHFRAME\n"
+                                               "DEFVAR LF@result\n"
+                                               "INT2CHAR LF@result LF@arg0\n"
+                                               "PUSHS LF@result\n"
+                                               "POPFRAME\n"
+                                               "RETURN\n";
     static const char readint_program_expected[] =
         ".IFJcode26\n"
         "DEFVAR GF@result\n"
@@ -756,27 +775,27 @@ int main(int argc, char **argv)
         "RETURN\n"
         "LABEL %builtin_subStr_error\n"
         "EXIT int@40\n";
-    static const char readline_program_expected[] =
-        ".IFJcode26\n"
-        "DEFVAR GF@result\n"
-        "CREATEFRAME\n"
-        "CALL %builtin_readLine\n"
-        "POPS GF@result\n"
-        "WRITE GF@result\n"
-        "EXIT int@0\n"
-        "LABEL %builtin_readLine\n"
-        "PUSHFRAME\n"
-        "DEFVAR LF@result\n"
-        "READ LF@result string\n"
-        "PUSHS LF@result\n"
-        "POPFRAME\n"
-        "RETURN\n";
+    static const char readline_program_expected[] = ".IFJcode26\n"
+                                                    "DEFVAR GF@result\n"
+                                                    "CREATEFRAME\n"
+                                                    "CALL %builtin_readLine\n"
+                                                    "POPS GF@result\n"
+                                                    "WRITE GF@result\n"
+                                                    "EXIT int@0\n"
+                                                    "LABEL %builtin_readLine\n"
+                                                    "PUSHFRAME\n"
+                                                    "DEFVAR LF@result\n"
+                                                    "READ LF@result string\n"
+                                                    "PUSHS LF@result\n"
+                                                    "POPFRAME\n"
+                                                    "RETURN\n";
 
     char temporary[32];
     char label[32];
     static const char *substr_scenarios[] = {
-        "basic", "full", "empty_middle", "empty_start", "empty_input",
-        "negative_start", "negative_end", "reversed", "start_at_length",
+        "basic",           "full",        "empty_middle",
+        "empty_start",     "empty_input", "negative_start",
+        "negative_end",    "reversed",    "start_at_length",
         "end_past_length",
     };
     size_t scenario_index;
@@ -784,16 +803,15 @@ int main(int argc, char **argv)
     Generator generator;
 
     if (argc != 1 &&
-        !((argc == 3 &&
-           (strcmp(argv[1], "--export-factorial") == 0 ||
-            strcmp(argv[1], "--export-while") == 0 ||
-            strcmp(argv[1], "--export-strlength") == 0 ||
-            strcmp(argv[1], "--export-toint") == 0 ||
-            strcmp(argv[1], "--export-chr") == 0 ||
-            strcmp(argv[1], "--export-readint") == 0 ||
-            strcmp(argv[1], "--export-readdouble") == 0 ||
-            strcmp(argv[1], "--export-ord") == 0 ||
-            strcmp(argv[1], "--export-readline") == 0)) ||
+        !((argc == 3 && (strcmp(argv[1], "--export-factorial") == 0 ||
+                         strcmp(argv[1], "--export-while") == 0 ||
+                         strcmp(argv[1], "--export-strlength") == 0 ||
+                         strcmp(argv[1], "--export-toint") == 0 ||
+                         strcmp(argv[1], "--export-chr") == 0 ||
+                         strcmp(argv[1], "--export-readint") == 0 ||
+                         strcmp(argv[1], "--export-readdouble") == 0 ||
+                         strcmp(argv[1], "--export-ord") == 0 ||
+                         strcmp(argv[1], "--export-readline") == 0)) ||
           (argc == 4 && strcmp(argv[1], "--export-substr") == 0 &&
            is_substr_scenario(argv[3])))) {
         generator_test_fail("pouziti: test_generator_builtins "
@@ -836,9 +854,9 @@ int main(int argc, char **argv)
     }
 
     generator_test_expect_failure(generator_emit_builtin_toint(NULL),
-                   "NULL generator toInt byl prijat");
+                                  "NULL generator toInt byl prijat");
     generator_test_expect_failure(generator_emit_builtin_chr(NULL),
-                   "NULL generator chr byl prijat");
+                                  "NULL generator chr byl prijat");
 
     file = tmpfile();
     if (file == NULL || generator_init(&generator, file) != 0 ||
@@ -861,9 +879,9 @@ int main(int argc, char **argv)
     }
 
     generator_test_expect_failure(generator_emit_builtin_readint(NULL),
-                   "NULL generator readInt byl prijat");
+                                  "NULL generator readInt byl prijat");
     generator_test_expect_failure(generator_emit_builtin_readdouble(NULL),
-                   "NULL generator readDouble byl prijat");
+                                  "NULL generator readDouble byl prijat");
 
     file = tmpfile();
     if (file == NULL || generator_init(&generator, file) != 0 ||
@@ -875,7 +893,7 @@ int main(int argc, char **argv)
         generator_test_fail("fclose selhal");
     }
     generator_test_expect_failure(generator_emit_builtin_ord(NULL),
-                   "NULL generator ord byl prijat");
+                                  "NULL generator ord byl prijat");
 
     file = tmpfile();
     if (file == NULL || generator_init(&generator, file) != 0 ||
@@ -887,10 +905,10 @@ int main(int argc, char **argv)
         generator_test_fail("fclose selhal");
     }
     generator_test_expect_failure(generator_emit_builtin_substr(NULL),
-                   "NULL generator subStr byl prijat");
+                                  "NULL generator subStr byl prijat");
 
-    for (scenario_index = 0;
-         scenario_index < sizeof(substr_scenarios) / sizeof(substr_scenarios[0]);
+    for (scenario_index = 0; scenario_index < sizeof(substr_scenarios) /
+                                                  sizeof(substr_scenarios[0]);
          ++scenario_index) {
         file = tmpfile();
         if (file == NULL || generator_init(&generator, file) != 0 ||
@@ -914,12 +932,12 @@ int main(int argc, char **argv)
         generator_test_fail("fclose selhal");
     }
     generator_test_expect_failure(generator_emit_builtin_readline(NULL),
-                   "NULL generator readLine byl prijat");
+                                  "NULL generator readLine byl prijat");
 
-
-
-    if (generator_make_temporary(&generator, temporary, sizeof(temporary)) != 0 ||
-        generator_make_temporary(&generator, temporary, sizeof(temporary)) != 0 ||
+    if (generator_make_temporary(&generator, temporary, sizeof(temporary)) !=
+            0 ||
+        generator_make_temporary(&generator, temporary, sizeof(temporary)) !=
+            0 ||
         strcmp(temporary, "%tmp1") != 0 ||
         generator_make_label(&generator, label, sizeof(label)) != 0 ||
         strcmp(label, "%label0") != 0 ||

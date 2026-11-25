@@ -4,6 +4,15 @@
  * Kontroluje také odmítnutí přímé a vzájemné rekurze bez explicitního
  * návratového typu a rozpoznání neplatných typových operací.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Otestuj sémantickou analýzu v C: Ověřuje odvozování návratových typů
+ * funkcí při sémantické analýze. Testuje dopředná volání funkcí a postupné
+ * určení návratového typu. Kontroluje také odmítnutí přímé a vzájemné
+ * rekurze bez explicitního návratového typu a rozpoznání neplatných typových
+ * operací. použij třeba semantic_analyze_program.
+ */
 #include "semantic.h"
 #include "ast.h"
 
@@ -15,9 +24,8 @@
  * Její tělo tvoří volání jiné funkce, ze které se má
  * návratový typ následně odvodit.
  */
-static AstNode *create_inferred_function(
-    const char *name,
-    const char *called_function)
+static AstNode *create_inferred_function(const char *name,
+                                         const char *called_function)
 {
     AstNode *function = ast_create(AST_FUNCTION, 1, 0);
     assert(function != NULL);
@@ -64,11 +72,9 @@ static void test_forward_inference(void)
     assert(program != NULL);
 
     /* Připraví řetězec tří navzájem navazujících funkcí. */
-    AstNode *first =
-        create_inferred_function("prvni", "druha");
+    AstNode *first = create_inferred_function("prvni", "druha");
 
-    AstNode *second =
-        create_inferred_function("druha", "treti");
+    AstNode *second = create_inferred_function("druha", "treti");
 
     AstNode *third = ast_create(AST_FUNCTION, 3, 0);
     assert(third != NULL);
@@ -108,11 +114,8 @@ static void test_forward_inference(void)
     SemanticResult result = semantic_analyze_program(program);
 
     if (result != SEMANTIC_OK) {
-        fprintf(
-            stderr,
-            "Dopredne odvozovani vratilo kod: %d (ocekavano 0)\n",
-            (int)result
-        );
+        fprintf(stderr, "Dopredne odvozovani vratilo kod: %d (ocekavano 0)\n",
+                (int)result);
     }
 
     assert(result == SEMANTIC_OK);
@@ -132,11 +135,9 @@ static void test_recursive_inference(void)
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
     assert(program != NULL);
 
-    AstNode *first =
-        create_inferred_function("prvni", "druha");
+    AstNode *first = create_inferred_function("prvni", "druha");
 
-    AstNode *second =
-        create_inferred_function("druha", "prvni");
+    AstNode *second = create_inferred_function("druha", "prvni");
 
     assert(ast_append(program, first));
     assert(ast_append(program, second));
@@ -146,11 +147,8 @@ static void test_recursive_inference(void)
     SemanticResult result = semantic_analyze_program(program);
 
     if (result != SEMANTIC_TYPE_ERROR) {
-        fprintf(
-            stderr,
-            "Vzajemna rekurze vratila kod: %d (ocekavano 6)\n",
-            (int)result
-        );
+        fprintf(stderr, "Vzajemna rekurze vratila kod: %d (ocekavano 6)\n",
+                (int)result);
     }
 
     assert(result == SEMANTIC_TYPE_ERROR);
@@ -169,8 +167,7 @@ static void test_direct_recursion(void)
     AstNode *program = ast_create(AST_PROGRAM, 1, 0);
     assert(program != NULL);
 
-    AstNode *recursive =
-        create_inferred_function("cislo", "cislo");
+    AstNode *recursive = create_inferred_function("cislo", "cislo");
 
     assert(ast_append(program, recursive));
     assert(ast_append(program, create_main_function()));
@@ -179,11 +176,8 @@ static void test_direct_recursion(void)
     SemanticResult result = semantic_analyze_program(program);
 
     if (result != SEMANTIC_TYPE_ERROR) {
-        fprintf(
-            stderr,
-            "Prima rekurze vratila kod: %d (ocekavano 6)\n",
-            (int)result
-        );
+        fprintf(stderr, "Prima rekurze vratila kod: %d (ocekavano 6)\n",
+                (int)result);
     }
 
     assert(result == SEMANTIC_TYPE_ERROR);
@@ -234,11 +228,8 @@ static void test_invalid_inference(void)
     SemanticResult result = semantic_analyze_program(program);
 
     if (result != SEMANTIC_TYPE_ERROR) {
-        fprintf(
-            stderr,
-            "Chybne odvozovani vratilo kod: %d (ocekavano 6)\n",
-            (int)result
-        );
+        fprintf(stderr, "Chybne odvozovani vratilo kod: %d (ocekavano 6)\n",
+                (int)result);
     }
 
     assert(result == SEMANTIC_TYPE_ERROR);

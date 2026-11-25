@@ -5,11 +5,21 @@
  * Kontroluje také odmítnutí nepovolených převodů,
  * nekompatibilních a neznámých datových typů.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Otestuj sémantickou analýzu v C: Ověřuje sémantickou kontrolu
+ * kompatibility datových typů. Testuje kompatibilitu shodných typů a
+ * povolený implicitní převod z Int na Double. Kontroluje také odmítnutí
+ * nepovolených převodů, nekompatibilních a neznámých datových typů. Použij
+ * např. semantic_types_compatible.
+ */
 #include "semantic.h"
 #include <stdio.h>
 #include <assert.h>
 
-int main(void) {
+int main(void)
+{
     /* Ověří kompatibilitu shodných datových typů. */
     assert(semantic_types_compatible(TYPE_INT, TYPE_INT));
     assert(semantic_types_compatible(TYPE_DOUBLE, TYPE_DOUBLE));

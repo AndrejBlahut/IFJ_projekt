@@ -4,6 +4,15 @@
  * Kontroluje, že lokální proměnná může mít jiný datový typ
  * a že po opuštění bloku zůstane původní proměnná nezměněná.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Otestuj sémantickou analýzu v C: Ověřuje správné zastínění proměnných při
+ * sémantické analýze AST. Testuje lokální deklaraci proměnné se stejným
+ * názvem uvnitř větve if. Kontroluje, že lokální proměnná může mít jiný
+ * datový typ a že po opuštění bloku zůstane původní proměnná nezměněná.
+ * použij třeba semantic_analyze_program.
+ */
 #include "semantic.h"
 #include "ast.h"
 
@@ -31,9 +40,7 @@ static AstNode *make_identifier(const char *name)
 }
 
 /* Vytvoří deklaraci neměnné proměnné s odvozeným datovým typem. */
-static AstNode *make_declaration(
-    const char *name,
-    AstNode *initializer)
+static AstNode *make_declaration(const char *name, AstNode *initializer)
 {
     AstNode *node = ast_create(AST_VAR_DECL, 1, 0);
     assert(node != NULL);
@@ -90,10 +97,7 @@ static AstNode *make_then_block(void)
     text->as.string_literal.length = 0;
 
     /* Deklaruje lokální proměnnou x se zastíněním vnější deklarace. */
-    assert(ast_append(
-        block,
-        make_declaration("x", text)
-    ));
+    assert(ast_append(block, make_declaration("x", text)));
 
     /* Připraví volání vestavěné funkce print. */
     AstNode *call = ast_create(AST_CALL, 1, 0);
@@ -101,10 +105,7 @@ static AstNode *make_then_block(void)
     assert(ast_set_name(call, "print"));
 
     /* Předá funkci print lokální proměnnou x. */
-    assert(ast_append(
-        call,
-        make_identifier("x")
-    ));
+    assert(ast_append(call, make_identifier("x")));
 
     assert(ast_append(block, call));
 
@@ -129,10 +130,7 @@ static AstNode *make_function(void)
     assert(body != NULL);
 
     /* Deklaruje vnější proměnnou x s hodnotou 10. */
-    assert(ast_append(
-        body,
-        make_declaration("x", make_int(10))
-    ));
+    assert(ast_append(body, make_declaration("x", make_int(10))));
 
     /* Sestaví podmínku if s lokálním zastíněním proměnné x. */
     AstNode *if_node = ast_create(AST_IF, 1, 0);
@@ -148,10 +146,7 @@ static AstNode *make_function(void)
      * Po skončení větve if musí být opět dostupné původní x.
      * Jeho datový typ musí zůstat Int.
      */
-    assert(ast_append(
-        body,
-        make_identifier("x")
-    ));
+    assert(ast_append(body, make_identifier("x")));
 
     function->as.function.body = body;
     return function;
@@ -187,11 +182,7 @@ int main(void)
 
     /* Při neúspěchu vypíše skutečný návratový kód analýzy. */
     if (result != SEMANTIC_OK) {
-        fprintf(
-            stderr,
-            "Shadowing vratil %d, ocekavano 0\n",
-            (int)result
-        );
+        fprintf(stderr, "Shadowing vratil %d, ocekavano 0\n", (int)result);
     }
 
     /* Ověří, že zastínění proměnné nevyvolalo sémantickou chybu. */

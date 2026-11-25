@@ -4,6 +4,15 @@
  * návratovou hodnotu funkce a její uložení do proměnné.
  * Vygenerovaný IFJcode26 porovnává s očekávaným výstupem.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje generování uživatelských funkcí a
+ * jejich volání. Testuje předávání dvou celočíselných argumentů, návratovou
+ * hodnotu funkce a její uložení do proměnné. Vygenerovaný IFJcode26
+ * porovnává s očekávaným výstupem. použij třeba generator_init,
+ * generator_emit_program, generator_destroy.
+ */
 #include "../generator.h"
 #include "generator_test_common.h"
 
@@ -11,28 +20,27 @@
 
 int main(void)
 {
-    static const char expected[] =
-        ".IFJcode26\n"
-        "CREATEFRAME\n"
-        "CALL %main\n"
-        "EXIT int@0\n"
-        "LABEL %first\n"
-        "PUSHFRAME\n"
-        "PUSHS LF@a\n"
-        "POPFRAME\n"
-        "RETURN\n"
-        "LABEL %main\n"
-        "PUSHFRAME\n"
-        "DEFVAR LF@res\n"
-        "CREATEFRAME\n"
-        "DEFVAR TF@a\n"
-        "MOVE TF@a int@7\n"
-        "DEFVAR TF@b\n"
-        "MOVE TF@b int@9\n"
-        "CALL %first\n"
-        "POPS LF@res\n"
-        "POPFRAME\n"
-        "RETURN\n";
+    static const char expected[] = ".IFJcode26\n"
+                                   "CREATEFRAME\n"
+                                   "CALL %main\n"
+                                   "EXIT int@0\n"
+                                   "LABEL %first\n"
+                                   "PUSHFRAME\n"
+                                   "PUSHS LF@a\n"
+                                   "POPFRAME\n"
+                                   "RETURN\n"
+                                   "LABEL %main\n"
+                                   "PUSHFRAME\n"
+                                   "DEFVAR LF@res\n"
+                                   "CREATEFRAME\n"
+                                   "DEFVAR TF@a\n"
+                                   "MOVE TF@a int@7\n"
+                                   "DEFVAR TF@b\n"
+                                   "MOVE TF@b int@9\n"
+                                   "CALL %first\n"
+                                   "POPS LF@res\n"
+                                   "POPFRAME\n"
+                                   "RETURN\n";
 
     AstNode a = {0};
     AstNode returned = {0};
@@ -51,10 +59,7 @@ int main(void)
     AstNode *args[] = {&arg7, &arg9};
     AstNode *functions[] = {&first_fn, &main_fn};
 
-    FunctionParam params[] = {
-        {"a", TYPE_INT},
-        {"b", TYPE_INT}
-    };
+    FunctionParam params[] = {{"a", TYPE_INT}, {"b", TYPE_INT}};
 
     Generator generator;
     FILE *file = tmpfile();
@@ -112,8 +117,7 @@ int main(void)
     program.as.program.count = 2;
 
     /* Vygeneruje program a porovná jej s očekávaným výstupem. */
-    if (file == NULL ||
-        generator_init(&generator, file) != 0 ||
+    if (file == NULL || generator_init(&generator, file) != 0 ||
         generator_emit_program(&generator, &program) != 0) {
         generator_test_fail("generovani funkce selhalo");
     }

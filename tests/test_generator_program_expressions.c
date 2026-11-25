@@ -4,6 +4,15 @@
  * proměnnými a automatický převod hodnot z Int na Double.
  * Vygenerovaný IFJcode26 porovnává s očekávaným výstupem.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje generování aritmetických výrazů v
+ * celém programu. Testuje vnořené výrazy, práci s celočíselnými a
+ * desetinnými proměnnými a automatický převod hodnot z Int na Double.
+ * Vygenerovaný IFJcode26 porovnává s očekávaným výstupem. použij třeba
+ * generator_init, generator_emit_program, generator_destroy.
+ */
 #include "../generator.h"
 #include "generator_test_common.h"
 
@@ -11,28 +20,27 @@
 
 int main(void)
 {
-    static const char expected[] =
-        ".IFJcode26\n"
-        "CREATEFRAME\n"
-        "CALL %main\n"
-        "EXIT int@0\n"
-        "LABEL %main\n"
-        "PUSHFRAME\n"
-        "DEFVAR LF@a\n"
-        "MOVE LF@a int@42\n"
-        "DEFVAR LF@b\n"
-        "DEFVAR LF@%tmp0\n"
-        "ADD LF@%tmp0 LF@a int@2\n"
-        "MUL LF@b LF@%tmp0 int@3\n"
-        "ADD LF@a LF@b int@5\n"
-        "DEFVAR LF@d\n"
-        "MOVE LF@d float@0x1.8p+0\n"
-        "DEFVAR LF@e\n"
-        "DEFVAR LF@%tmp1\n"
-        "INT2FLOAT LF@%tmp1 LF@a\n"
-        "ADD LF@e LF@%tmp1 float@0x1.4p+1\n"
-        "POPFRAME\n"
-        "RETURN\n";
+    static const char expected[] = ".IFJcode26\n"
+                                   "CREATEFRAME\n"
+                                   "CALL %main\n"
+                                   "EXIT int@0\n"
+                                   "LABEL %main\n"
+                                   "PUSHFRAME\n"
+                                   "DEFVAR LF@a\n"
+                                   "MOVE LF@a int@42\n"
+                                   "DEFVAR LF@b\n"
+                                   "DEFVAR LF@%tmp0\n"
+                                   "ADD LF@%tmp0 LF@a int@2\n"
+                                   "MUL LF@b LF@%tmp0 int@3\n"
+                                   "ADD LF@a LF@b int@5\n"
+                                   "DEFVAR LF@d\n"
+                                   "MOVE LF@d float@0x1.8p+0\n"
+                                   "DEFVAR LF@e\n"
+                                   "DEFVAR LF@%tmp1\n"
+                                   "INT2FLOAT LF@%tmp1 LF@a\n"
+                                   "ADD LF@e LF@%tmp1 float@0x1.4p+1\n"
+                                   "POPFRAME\n"
+                                   "RETURN\n";
 
     AstNode a_val = {0}, a_decl = {0}, a_id = {0};
     AstNode two = {0}, three = {0}, five = {0};
@@ -42,9 +50,7 @@ int main(void)
     AstNode e_val = {0}, e_add = {0}, e_decl = {0};
     AstNode body = {0}, function = {0}, program = {0};
 
-    AstNode *statements[] = {
-        &a_decl, &b_decl, &assignment, &d_decl, &e_decl
-    };
+    AstNode *statements[] = {&a_decl, &b_decl, &assignment, &d_decl, &e_decl};
     AstNode *functions[] = {&function};
 
     Generator generator;
@@ -128,8 +134,7 @@ int main(void)
     /* Sestaví funkci main a celý testovaný program. */
     body.kind = AST_BLOCK;
     body.as.block.statements = statements;
-    body.as.block.count =
-        sizeof(statements) / sizeof(statements[0]);
+    body.as.block.count = sizeof(statements) / sizeof(statements[0]);
 
     function.kind = AST_FUNCTION;
     function.as.function.name = "main";
@@ -141,11 +146,9 @@ int main(void)
     program.as.program.count = 1;
 
     /* Porovná vygenerované instrukce s očekávaným výstupem. */
-    if (file == NULL ||
-        generator_init(&generator, file) != 0 ||
+    if (file == NULL || generator_init(&generator, file) != 0 ||
         generator_emit_program(&generator, &program) != 0) {
-        generator_test_fail(
-            "numericky program nelze vygenerovat");
+        generator_test_fail("numericky program nelze vygenerovat");
     }
 
     generator_test_expect_text(file, expected);
@@ -160,30 +163,27 @@ int main(void)
      * proměnné a při následném přiřazení celočíselné hodnoty.
      */
     {
-        static const char expected_widen[] =
-            ".IFJcode26\n"
-            "CREATEFRAME\n"
-            "CALL %main\n"
-            "EXIT int@0\n"
-            "LABEL %main\n"
-            "PUSHFRAME\n"
-            "DEFVAR LF@number\n"
-            "MOVE LF@number int@7\n"
-            "INT2FLOAT LF@number LF@number\n"
-            "DEFVAR LF@other\n"
-            "MOVE LF@other int@3\n"
-            "MOVE LF@number LF@other\n"
-            "INT2FLOAT LF@number LF@number\n"
-            "POPFRAME\n"
-            "RETURN\n";
+        static const char expected_widen[] = ".IFJcode26\n"
+                                             "CREATEFRAME\n"
+                                             "CALL %main\n"
+                                             "EXIT int@0\n"
+                                             "LABEL %main\n"
+                                             "PUSHFRAME\n"
+                                             "DEFVAR LF@number\n"
+                                             "MOVE LF@number int@7\n"
+                                             "INT2FLOAT LF@number LF@number\n"
+                                             "DEFVAR LF@other\n"
+                                             "MOVE LF@other int@3\n"
+                                             "MOVE LF@number LF@other\n"
+                                             "INT2FLOAT LF@number LF@number\n"
+                                             "POPFRAME\n"
+                                             "RETURN\n";
 
         AstNode seven = {0}, three = {0};
         AstNode number = {0}, other = {0};
         AstNode other_id = {0}, assignment = {0};
         AstNode body2 = {0}, function2 = {0}, program2 = {0};
-        AstNode *statements2[] = {
-            &number, &other, &assignment
-        };
+        AstNode *statements2[] = {&number, &other, &assignment};
         AstNode *functions2[] = {&function2};
 
         Generator g;
@@ -231,11 +231,9 @@ int main(void)
         program2.as.program.count = 1;
 
         /* Ověří vygenerování obou převodů instrukcí INT2FLOAT. */
-        if (f == NULL ||
-            generator_init(&g, f) != 0 ||
+        if (f == NULL || generator_init(&g, f) != 0 ||
             generator_emit_program(&g, &program2) != 0) {
-            generator_test_fail(
-                "Int na Double v programu selhalo");
+            generator_test_fail("Int na Double v programu selhalo");
         }
 
         generator_test_expect_text(f, expected_widen);

@@ -1,23 +1,20 @@
+/*
+ * IFJ26 – tabulka symbolů implementovaná pomocí AVL stromu
+ * Autor: Filip Jeřábek (xjerabf00)
+ */
 #ifndef SYMTABLE_H
 #define SYMTABLE_H
 
 #include <stdbool.h>
 #include <stddef.h>
 
-/* Rozlisuje promenne a funkce ulozene v tabulce symbolu. */
-typedef enum {
-    SYMBOL_VARIABLE,
-    SYMBOL_FUNCTION
-} SymbolKind;
+/* Rozlišuje proměnné a funkce uložené v tabulce symbolů. */
+typedef enum { SYMBOL_VARIABLE, SYMBOL_FUNCTION } SymbolKind;
 
-/* Navratove hodnoty operaci nad tabulkou symbolu. */
-typedef enum {
-    SYMTABLE_OK,
-    SYMTABLE_DUPLICATE,
-    SYMTABLE_ERROR
-} SymtableResult;
+/* Návratové hodnoty operací nad tabulkou symbolů. */
+typedef enum { SYMTABLE_OK, SYMTABLE_DUPLICATE, SYMTABLE_ERROR } SymtableResult;
 
-/* Datove typy pouzivane pri semanticke analyze. */
+/* Datové typy používané při sémantické analýze. */
 typedef enum {
     TYPE_INT,
     TYPE_DOUBLE,
@@ -28,17 +25,17 @@ typedef enum {
     TYPE_ANY
 } DataType;
 
-/* Uchovava nazev a datovy typ parametru funkce. */
+/* Uchovává název a datový typ parametru funkce. */
 typedef struct {
     char *name;
     DataType type;
 } FunctionParam;
 
-/* Uchovava informace o promenne nebo funkci. */
+/* Uchovává informace o proměnné nebo funkci. */
 typedef struct {
     SymbolKind kind;
 
-    /* Informace o promenne. */
+    /* Informace o proměnné. */
     DataType type;
     bool is_mutable;
 
@@ -50,7 +47,7 @@ typedef struct {
     bool has_explicit_return_type;
 } Symbol;
 
-/* Uzel AVL stromu obsahujici jeden symbol. */
+/* Uzel AVL stromu obsahující jeden symbol. */
 typedef struct AVLNode {
     char *key;
     Symbol symbol;
@@ -61,51 +58,42 @@ typedef struct AVLNode {
     struct AVLNode *right;
 } AVLNode;
 
-/* Lokalni scope s odkazem na nadrazeny scope. */
+/* Lokální rozsah platnosti s odkazem na nadřazený rozsah platnosti. */
 typedef struct Scope {
     AVLNode *symbols;
     struct Scope *parent;
 } Scope;
 
-/* Vlozi symbol do AVL stromu a overi duplicity. */
-SymtableResult symtable_insert(
-    AVLNode **root,
-    const char *key,
-    const Symbol *symbol
-);
+/* Vloží symbol do AVL stromu a ověří duplicity. */
+SymtableResult symtable_insert(AVLNode **root, const char *key,
+                               const Symbol *symbol);
 
-/* Vlozi symbol do aktualniho scope. */
-SymtableResult scope_insert(
-    Scope *scope,
-    const char *key,
-    const Symbol *symbol
-);
+/* Vloží symbol do aktuálního rozsahu platnosti. */
+SymtableResult scope_insert(Scope *scope, const char *key,
+                            const Symbol *symbol);
 
-/* Vytvori novy uzel AVL stromu. */
-AVLNode *avl_create_node(
-    const char *key,
-    const Symbol *symbol
-);
+/* Vytvoří nový uzel AVL stromu. */
+AVLNode *avl_create_node(const char *key, const Symbol *symbol);
 
-/* Uvolni AVL strom a pamet jeho uzlu. */
+/* Uvolní AVL strom a paměť jeho uzlů. */
 void avl_free(AVLNode *root);
 
-/* Vyhleda symbol podle klice v AVL stromu. */
-AVLNode *avl_search(
-    AVLNode *root,
-    const char *key
-);
+/* Vyhledá symbol podle klíče v AVL stromu. */
+AVLNode *avl_search(AVLNode *root, const char *key);
 
-/* Vytvori novy scope s odkazem na nadrazeny scope. */
+/* Vytvoří nový rozsah platnosti s odkazem na nadřazený rozsah platnosti. */
 Scope *scope_create(Scope *parent);
 
-/* Vyhleda symbol v aktualnim a nadrazenych scope. */
-AVLNode *scope_search(
-    Scope *scope,
-    const char *key
-);
+/* Vyhledá symbol v aktuálním a nadřazených rozsazích platnosti. */
+AVLNode *scope_search(Scope *scope, const char *key);
 
-/* Uvolni scope a jeho tabulku symbolu. */
+/* Uvolní rozsah platnosti a jeho tabulku symbolů. */
 void scope_free(Scope *scope);
+
+/* Vyhledá symbol pouze v aktuálním rozsahu platnosti. */
+AVLNode *scope_search_local(Scope *scope, const char *key);
+
+/* Spočítá funkce označené jako @main v daném rozsahu platnosti. */
+size_t scope_count_main_functions(const Scope *scope);
 
 #endif

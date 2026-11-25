@@ -3,6 +3,13 @@
  * Zajišťuje hlášení chyb, porovnání vygenerovaného textu
  * s očekávaným výstupem a kontrolu neúspěšných operací.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav pomocné testovací rozhraní v C: Obsahuje společné pomocné funkce
+ * pro testování generátoru IFJcode26. Zajišťuje hlášení chyb, porovnání
+ * vygenerovaného textu s očekávaným výstupem a kontrolu neúspěšných operací.
+ */
 #include "generator_test_common.h"
 
 #include <stdlib.h>

@@ -5,6 +5,15 @@
  * Kontroluje použití odvozeného typu při volání funkce
  * a správné odmítnutí nekompatibilního datového typu.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Otestuj sémantickou analýzu v C: Ověřuje integraci sémantické analýzy s
+ * abstraktním syntaktickým stromem. Testuje zpracování jednoduchého programu
+ * a odvozování návratových typů funkcí z výrazů i víceřádkových bloků.
+ * Kontroluje použití odvozeného typu při volání funkce a správné odmítnutí
+ * nekompatibilního datového typu. použij třeba semantic_analyze_program.
+ */
 #include "semantic.h"
 #include "ast.h"
 
@@ -198,8 +207,7 @@ static void test_inferred_type_in_call(void)
 
     declaration->as.var_decl.declared_type = TYPE_INT;
     declaration->as.var_decl.is_mutable = false;
-    declaration->as.var_decl.initializer =
-        create_function_call("cislo");
+    declaration->as.var_decl.initializer = create_function_call("cislo");
 
     assert(ast_append(body, declaration));
 
@@ -255,8 +263,7 @@ static void test_inferred_type_mismatch(void)
 
     declaration->as.var_decl.declared_type = TYPE_STRING;
     declaration->as.var_decl.is_mutable = false;
-    declaration->as.var_decl.initializer =
-        create_function_call("cislo");
+    declaration->as.var_decl.initializer = create_function_call("cislo");
 
     assert(ast_append(body, declaration));
 

@@ -4,6 +4,15 @@
  * dočasných proměnných vznikají před začátkem cyklu.
  * Zároveň ověřuje přítomnost aritmetických instrukcí ADD a MUL.
  */
+/*
+ * AI – evidence k ověření autorem souboru.
+ * Rekonstruované zadání podle kódu (nikoli doložený původní prompt):
+ * Připrav test generátoru v C: Ověřuje správné generování pomocných
+ * proměnných v cyklu while. Testuje vnořený aritmetický výraz a kontroluje,
+ * že deklarace dočasných proměnných vznikají před začátkem cyklu. Zároveň
+ * ověřuje přítomnost aritmetických instrukcí ADD a MUL. použij třeba
+ * generator_init, generator_emit_program, generator_destroy.
+ */
 #include "../generator.h"
 #include "generator_test_common.h"
 
@@ -96,8 +105,7 @@ int main(void)
     program.as.program.count = 1;
 
     /* Vygeneruje výsledný program v jazyce IFJcode26. */
-    if (file == NULL ||
-        generator_init(&generator, file) != 0 ||
+    if (file == NULL || generator_init(&generator, file) != 0 ||
         generator_emit_program(&generator, &program) != 0) {
         generator_test_fail("loop generation failed");
     }
@@ -105,8 +113,7 @@ int main(void)
     generator_destroy(&generator);
 
     /* Načte vygenerovaný kód pro kontrolu deklarací a instrukcí. */
-    if (fflush(file) != 0 ||
-        fseek(file, 0, SEEK_SET) != 0) {
+    if (fflush(file) != 0 || fseek(file, 0, SEEK_SET) != 0) {
         generator_test_fail("file read failed");
     }
 
@@ -123,14 +130,11 @@ int main(void)
      * Uvnitř cyklu nesmí vzniknout další deklarace DEFVAR.
      * Výpočet musí obsahovat instrukce ADD a MUL.
      */
-    if (temporary == NULL ||
-        loop_label == NULL ||
-        temporary > loop_label ||
+    if (temporary == NULL || loop_label == NULL || temporary > loop_label ||
         strstr(loop_label, "DEFVAR LF@") != NULL ||
         strstr(loop_label, "ADD LF@") == NULL ||
         strstr(loop_label, "MUL LF@") == NULL) {
-        generator_test_fail(
-            "temporary variable declared inside loop");
+        generator_test_fail("temporary variable declared inside loop");
     }
 
     puts("test_generator_loop_temps: OK");
