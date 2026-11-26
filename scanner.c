@@ -952,8 +952,6 @@ int get_next_token(Scanner *scanner, Token *token)
          */
 
         case STATE_QUOTE_1:
-
-        case STATE_QUOTE_1:
             if (c == '"') {
                 state = STATE_QUOTE_2;
             } else if (c == '\n' || c == EOF) {
