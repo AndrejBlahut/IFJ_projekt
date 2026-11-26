@@ -111,6 +111,12 @@ static TokenType check_keyword(const char *str)
     return TOKEN_ID;
 }
 
+/*
+ * AI (Gemini) – rekonstruovaný prompt:
+ * oprav kontrolu endptr a přetečení rozsahu u strtoll a strtod přes errno před
+ * uvolněním bufferu
+ */
+
 /* Převede text čísla na hodnotu tokenu, ověří převod a uvolní buffer. */
 static int finish_number(StringBuffer *buf, Token *token, bool is_double)
 {
@@ -169,6 +175,12 @@ void scanner_free(Scanner *scanner)
     free(scanner->indent_stack);
     scanner->indent_stack = NULL;
 }
+
+/*
+ * AI (Gemini) – rekonstruovaný prompt:
+ * uprav zpracování odsazení na začátku řádku pro vnořené blokové komentáře,
+ * závorky a vícenásobný DEDENT
+ */
 
 /* Zpracuje odsazení fyzického řádku a případně vytvoří INDENT nebo DEDENT. */
 static int handle_indentation(Scanner *scanner, Token *token,
@@ -607,6 +619,12 @@ int get_next_token(Scanner *scanner, Token *token)
             }
             break;
 
+            /*
+         * AI (Gemini) – rekonstruovaný prompt:
+         * doplň podporu vnořených blokových komentářů přes comment_depth a
+         * ošetři navazující komentáře nebo konec řádku po víceřádkovém komentáři
+         */
+
         case STATE_BLOCK_COMMENT:
             if (c == EOF) {
                 buf_free(&buf);
@@ -927,6 +945,12 @@ int get_next_token(Scanner *scanner, Token *token)
                 ungetc(c, scanner->source);
             return finish_number(&buf, token, true);
 
+            /*
+         * AI (Gemini) – rekonstruovaný prompt:
+         * oprav počítání řádků ve víceřádkových řetězcích, přidej kontrolu
+         * rozsahu ASCII a ošetři řetězce končící čtyřmi a více uvozovkami
+         */
+
         case STATE_QUOTE_1:
             if (c == '"') {
                 state = STATE_QUOTE_2;
@@ -1109,6 +1133,13 @@ int get_next_token(Scanner *scanner, Token *token)
         }
     }
 }
+
+/*
+ * AI (Gemini) – rekonstruovaný prompt:
+ * napiš adaptér scanner_next_token kompatibilní s rozhraním ParserNextToken a
+ * doplň číslo řádku při lexikální chybě
+ */
+
 /* Předá token parseru a při chybě doplní číslo řádku. */
 int scanner_next_token(void *context, Token *out_token)
 {
