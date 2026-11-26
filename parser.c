@@ -2,6 +2,12 @@
  * IFJ26 – syntaktický analyzátor
  * Autor: Andrej Blabút (xblahua00)
  */
+
+/*
+ * Využitie AI: OpenAI Codex som využil na konzultáciu a kontrolu
+ * riešenia parsera, podporu pri priebežnom testovaní a návrhy
+ * možných riešení vo forme pseudokódu.
+ */
 #include "parser.h"
 
 #include <stdint.h>

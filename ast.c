@@ -2,6 +2,12 @@
  * IFJ26 – abstraktný syntaktický strom
  * Autor: Andrej Blabút (xblahua00)
  */
+
+/*
+ * Využitie AI: OpenAI Codex som využil na konzultáciu a kontrolu
+ * riešenia AST, podporu pri priebežnom testovaní a návrhy
+ * možných riešení vo forme pseudokódu.
+ */
 #include "ast.h"
 
 #include <stdint.h>
